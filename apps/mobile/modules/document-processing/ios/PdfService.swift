@@ -88,18 +88,25 @@ enum PdfService {
     guard bounds.width > 0, bounds.height > 0 else {
       throw documentError("corrupt_document", "Page has invalid dimensions.")
     }
-    let pixelCap = min(maxPixels, DocumentCaps.maxPixelsPerPage)
+    let pixelCap = min(max(maxPixels, 1), DocumentCaps.maxPixelsPerPage)
     // ~300 dpi target, reduced to fit the pixel cap; never below 72 dpi.
-    let targetScale = 300.0 / 72.0
-    let capScale = (Double(pixelCap) / Double(bounds.width * bounds.height)).squareRoot()
-    let scale = max(1.0, min(targetScale, capScale))
+    // CGFloat throughout: CGFloat * Double / scaleBy(Double) do not compile.
+    let targetScale: CGFloat = 300.0 / 72.0
+    let capScale = CGFloat(
+      (Double(pixelCap) / Double(bounds.width * bounds.height)).squareRoot())
+    let scale = max(CGFloat(1.0), min(targetScale, capScale))
     let pixelSize = CGSize(
       width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
     try ImageInfo.checkPixels(
       width: Int(pixelSize.width), height: Int(pixelSize.height),
       cap: DocumentCaps.maxPixelsPerPage)
 
-    let renderer = UIGraphicsImageRenderer(size: pixelSize)
+    // Format scale must be 1: the default is the screen scale (2x/3x), which
+    // would render 4-9x the intended pixels and blow the pixel cap.
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    let renderer = UIGraphicsImageRenderer(size: pixelSize, format: format)
     let image = renderer.image { context in
       UIColor.white.setFill()
       context.fill(CGRect(origin: .zero, size: pixelSize))

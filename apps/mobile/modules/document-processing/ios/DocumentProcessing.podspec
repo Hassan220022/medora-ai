@@ -10,7 +10,7 @@ Pod::Spec.new do |s|
   s.license        = 'UNLICENSED'
   s.author         = 'Medora'
   s.homepage       = 'https://medora.invalid'
-  s.platforms      = { :ios => '16.0' }
+  s.platforms      = { :ios => '16.4' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }
   s.static_framework = true
@@ -19,7 +19,7 @@ Pod::Spec.new do |s|
 
   # Vision, VisionKit, PDFKit, AVFoundation, ImageIO are system frameworks;
   # no third-party pods and no cloud OCR/speech SDKs.
-  s.frameworks = 'Vision', 'PDFKit', 'AVFoundation', 'ImageIO'
+  s.frameworks = 'Vision', 'VisionKit', 'PDFKit', 'AVFoundation', 'ImageIO', 'UniformTypeIdentifiers'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

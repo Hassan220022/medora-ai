@@ -19,7 +19,9 @@ enum DocumentCaps {
 /// https://docs.expo.dev/modules/module-api/#error-handling
 /// Messages must never contain paths, document text, or PHI.
 func documentError(_ code: String, _ message: String) -> Exception {
-  Exception(name: code, description: message)
+  // Pass `code:` explicitly: without it ExpoModulesCore derives
+  // ERR_<NAME> from the name, and JS would never see the contract code.
+  Exception(name: code, description: message, code: code)
 }
 
 enum DocumentPaths {
@@ -98,7 +100,8 @@ enum ImageInfo {
   }
 
   static func checkPixels(width: Int, height: Int, cap: Int) throws {
-    if width * height > cap {
+    // Division form: width * height can overflow Int for hostile headers.
+    if width > 0, height > 0, width > cap / height {
       throw documentError("image_too_large", "Image exceeds the pixel limit.")
     }
   }
