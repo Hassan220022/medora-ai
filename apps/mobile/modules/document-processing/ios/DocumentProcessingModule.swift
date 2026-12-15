@@ -12,7 +12,7 @@ public class DocumentProcessingModule: Module {
     Function("isAvailable") { true }
 
     AsyncFunction("getCapabilities") { () async -> [String: Any] in
-      [
+      let payload: [String: Any] = [
         "platform": "ios",
         "ocrEngine": "ios_vision",
         "ocrLanguages": OcrService.supportedLanguages(),
@@ -22,42 +22,51 @@ public class DocumentProcessingModule: Module {
         "audioSampleRate": DocumentCaps.audioSampleRate,
         "maxAudioDurationMs": DocumentCaps.maxAudioDurationMs,
       ]
+      return payload
     }
 
     AsyncFunction("recognizeText") {
       (imagePath: String, language: String, page: Int) async throws -> [String: Any] in
       let url = try DocumentPaths.sandboxURL(imagePath)
       // Vision perform() blocks; keep it off the module/JS queues.
-      return try await Task.detached(priority: .userInitiated) {
+      let task = Task<[String: Any], Error>.detached(priority: .userInitiated) {
         try OcrService.recognize(imageURL: url, language: language, page: page)
-      }.value
+      }
+      let payload: [String: Any] = try await task.value
+      return payload
     }
 
     AsyncFunction("extractPdfText") { (pdfPath: String) async throws -> [String: Any] in
       let url = try DocumentPaths.sandboxURL(pdfPath)
-      return try await Task.detached(priority: .userInitiated) {
+      let task = Task<[String: Any], Error>.detached(priority: .userInitiated) {
         try PdfService.extractText(pdfURL: url)
-      }.value
+      }
+      let payload: [String: Any] = try await task.value
+      return payload
     }
 
     AsyncFunction("renderPdfPage") {
       (pdfPath: String, page: Int, outputPath: String, maxPixels: Int) async throws -> [String: Any] in
       let pdfURL = try DocumentPaths.sandboxURL(pdfPath)
       let outputURL = try DocumentPaths.sandboxURL(outputPath)
-      return try await Task.detached(priority: .userInitiated) {
+      let task = Task<[String: Any], Error>.detached(priority: .userInitiated) {
         try PdfService.renderPage(
           pdfURL: pdfURL, page: page, outputURL: outputURL, maxPixels: maxPixels)
-      }.value
+      }
+      let payload: [String: Any] = try await task.value
+      return payload
     }
 
     AsyncFunction("preprocessImage") {
       (inputPath: String, outputPath: String, maxDimension: Int) async throws -> [String: Any] in
       let inputURL = try DocumentPaths.sandboxURL(inputPath)
       let outputURL = try DocumentPaths.sandboxURL(outputPath)
-      return try await Task.detached(priority: .userInitiated) {
+      let task = Task<[String: Any], Error>.detached(priority: .userInitiated) {
         try ImagePreprocessor.preprocess(
           inputURL: inputURL, outputURL: outputURL, maxDimension: maxDimension)
-      }.value
+      }
+      let payload: [String: Any] = try await task.value
+      return payload
     }
 
     AsyncFunction("startAudioRecording") {
@@ -67,7 +76,8 @@ public class DocumentProcessingModule: Module {
     }
 
     AsyncFunction("stopAudioRecording") { () async throws -> [String: Any] in
-      try AudioRecorderService.shared.stop()
+      let payload: [String: Any] = try AudioRecorderService.shared.stop()
+      return payload
     }
 
     AsyncFunction("cancelAudioRecording") { () async in
