@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Background chunk downloader (iOS).
@@ -218,6 +219,11 @@ final class DownloadManager: NSObject {
   }
 
   func downloadState(modelId: String) -> [String: Any] {
+    // `job` is mutated on `queue`; reading it from the module thread races.
+    queue.sync { downloadStateOnQueue(modelId: modelId) }
+  }
+
+  private func downloadStateOnQueue(modelId: String) -> [String: Any] {
     if let job, job.manifest.modelId == modelId {
       return stateDictionary(status: job.state.status, job: job)
     }

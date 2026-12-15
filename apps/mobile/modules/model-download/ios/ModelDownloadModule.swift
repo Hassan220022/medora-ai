@@ -33,7 +33,7 @@ public class ModelDownloadModule: Module {
     }
 
     AsyncFunction("verifyManifestSignature") {
-      (canonicalPayload: String, signatureBase64: String, promise: Promise) in
+      (canonicalPayload: String, signatureBase64: String, promise: Promise) -> Void in
       do {
         promise.resolve(
           try ManifestVerifier.verify(
@@ -43,20 +43,20 @@ public class ModelDownloadModule: Module {
       }
     }
 
-    AsyncFunction("getReleaseKeyStatus") { (promise: Promise) in
+    AsyncFunction("getReleaseKeyStatus") { (promise: Promise) -> Void in
       promise.resolve([
         "isPlaceholder": ManifestVerifier.isPlaceholderKey,
         "fingerprintSha256": ManifestVerifier.keyFingerprintSha256 ?? NSNull(),
       ])
     }
 
-    AsyncFunction("getFreeStorageBytes") { (promise: Promise) in
+    AsyncFunction("getFreeStorageBytes") { (promise: Promise) -> Void in
       promise.resolve(ModelStore.shared.freeStorageBytes())
     }
 
     AsyncFunction("startDownload") {
       (manifestJson: String, canonicalPayload: String, optionsJson: String,
-        promise: Promise) in
+        promise: Promise) -> Void in
       Task {
         do {
           let manifest = try Self.decode(ModelManifestData.self, from: manifestJson)
@@ -71,7 +71,7 @@ public class ModelDownloadModule: Module {
     }
 
     AsyncFunction("resumeDownload") {
-      (modelId: String, optionsJson: String, promise: Promise) in
+      (modelId: String, optionsJson: String, promise: Promise) -> Void in
       Task {
         do {
           let options = try Self.decode(DownloadOptionsData.self, from: optionsJson)
@@ -84,38 +84,38 @@ public class ModelDownloadModule: Module {
       }
     }
 
-    AsyncFunction("pauseDownload") { (modelId: String, promise: Promise) in
+    AsyncFunction("pauseDownload") { (modelId: String, promise: Promise) -> Void in
       DownloadManager.shared.pause(modelId: modelId)
       promise.resolve(nil)
     }
 
-    AsyncFunction("cancelDownload") { (modelId: String, promise: Promise) in
+    AsyncFunction("cancelDownload") { (modelId: String, promise: Promise) -> Void in
       DownloadManager.shared.cancel(modelId: modelId)
       promise.resolve(nil)
     }
 
-    AsyncFunction("discardDownload") { (modelId: String, promise: Promise) in
+    AsyncFunction("discardDownload") { (modelId: String, promise: Promise) -> Void in
       DownloadManager.shared.discard(modelId: modelId)
       promise.resolve(nil)
     }
 
-    AsyncFunction("removeModel") { (modelId: String, promise: Promise) in
+    AsyncFunction("removeModel") { (modelId: String, promise: Promise) -> Void in
       DownloadManager.shared.discard(modelId: modelId)
       ModelStore.shared.removeModel(modelId: modelId)
       promise.resolve(nil)
     }
 
-    AsyncFunction("getInstalledModel") { (modelId: String, promise: Promise) in
+    AsyncFunction("getInstalledModel") { (modelId: String, promise: Promise) -> Void in
       promise.resolve(ModelStore.shared.installedModel(modelId: modelId)?.asDictionary())
     }
 
-    AsyncFunction("listInstalledModels") { (promise: Promise) in
+    AsyncFunction("listInstalledModels") { (promise: Promise) -> Void in
       promise.resolve(
         ModelStore.shared.listInstalledModels().map { $0.asDictionary() })
     }
 
     AsyncFunction("rollback") {
-      (modelId: String, runtimeVersion: String, promise: Promise) in
+      (modelId: String, runtimeVersion: String, promise: Promise) -> Void in
       do {
         let record = try ModelStore.shared.rollback(
           modelId: modelId, runtimeVersion: runtimeVersion)
@@ -126,7 +126,7 @@ public class ModelDownloadModule: Module {
     }
 
     AsyncFunction("applyRevocation") {
-      (manifestJson: String, canonicalPayload: String, promise: Promise) in
+      (manifestJson: String, canonicalPayload: String, promise: Promise) -> Void in
       do {
         let manifest = try Self.decode(ModelManifestData.self, from: manifestJson)
         try ManifestVerifier.verifyAndBind(
@@ -142,7 +142,7 @@ public class ModelDownloadModule: Module {
       }
     }
 
-    AsyncFunction("getDownloadState") { (modelId: String, promise: Promise) in
+    AsyncFunction("getDownloadState") { (modelId: String, promise: Promise) -> Void in
       promise.resolve(DownloadManager.shared.downloadState(modelId: modelId))
     }
   }
@@ -161,10 +161,10 @@ public class ModelDownloadModule: Module {
 
   private static func codedException(_ error: Error) -> Exception {
     if let failure = error as? ModelDownloadFailure {
-      return Exception(name: failure.code, description: failure.message)
+      return Exception(name: failure.code, description: failure.message, code: failure.code)
     }
     return Exception(
-      name: "runtime_failure", description: error.localizedDescription)
+      name: "runtime_failure", description: error.localizedDescription, code: "runtime_failure")
   }
 }
 
