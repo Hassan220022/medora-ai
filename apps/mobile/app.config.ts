@@ -56,6 +56,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: v.name,
   slug: "medora-ai",
+  owner: "mikawi",
   scheme: v.scheme,
   version: "0.1.0",
   orientation: "portrait",
@@ -157,7 +158,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     eas: {
       // Placeholder: set EAS_PROJECT_ID after `eas init` (orchestrator).
-      projectId: process.env.EAS_PROJECT_ID ?? "REPLACE_WITH_EAS_PROJECT_ID",
+      projectId: process.env.EAS_PROJECT_ID ?? "add63378-3b91-4b32-aae1-26e54db7a054",
     },
   },
 });
