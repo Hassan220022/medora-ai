@@ -144,16 +144,14 @@ data class InferenceRequestInput(
       if (userPrompt.length > 24_000) {
         throw EngineNativeException("invalid_input", "userPrompt exceeds the maximum length.")
       }
-      @Suppress("UNCHECKED_CAST")
-      val imagePaths = (map["imagePaths"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+      val imagePaths = stringList(map["imagePaths"])
       if (imagePaths.size > 4) {
         throw EngineNativeException("invalid_input", "imagePaths exceeds the maximum count.")
       }
       imagePaths.forEach { assertSandboxPath(it, sandboxRoot) }
       val audioPath = map["audioPath"] as? String
       if (audioPath != null) assertSandboxPath(audioPath, sandboxRoot)
-      @Suppress("UNCHECKED_CAST")
-      val toolNames = (map["toolNames"] as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+      val toolNames = stringList(map["toolNames"])
       if (toolNames.size > 8 || toolNames.any { it !in ALLOWED_TOOLS }) {
         throw EngineNativeException("invalid_input", "toolNames contains a non-allowlisted tool.")
       }
@@ -168,6 +166,22 @@ data class InferenceRequestInput(
         audioPath = audioPath,
         toolNames = toolNames,
       )
+    }
+
+    /**
+     * String elements of a JS-supplied list, explicit loop instead of
+     * `filterIsInstance`: this module compiles with
+     * -Xskip-metadata-version-check against the Kotlin 2.4 stdlib from
+     * litertlm-android while the compiler is 2.2.0 (see build.gradle).
+     */
+    fun stringList(value: Any?): List<String> {
+      val result = mutableListOf<String>()
+      if (value is List<*>) {
+        for (item in value) {
+          if (item is String) result.add(item)
+        }
+      }
+      return result
     }
 
     /**
