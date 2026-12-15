@@ -6,6 +6,13 @@ import UIKit
 /// DownloadManager / ModelStore / ManifestVerifier; this file only converts
 /// between JS values and native types and maps failures to coded exceptions
 /// whose `code` is a stable EngineErrorCode.
+///
+/// SDK 58 note: AsyncFunction closures must be `async throws -> R` (the
+/// concurrent overload). The legacy `(args..., promise: Promise) -> Void`
+/// shape matches multiple generic overloads and made the Swift type
+/// checker explode ("failed to produce diagnostic for expression"), so
+/// every function below returns its value / throws instead. Keep return
+/// types explicit and dictionary literals assigned to typed variables.
 public class ModelDownloadModule: Module {
   public func definition() -> ModuleDefinition {
     Name("MedoraModelDownload")
@@ -14,16 +21,16 @@ public class ModelDownloadModule: Module {
 
     OnCreate {
       DownloadManager.shared.onProgress = { [weak self] modelId, received, total in
-        self?.sendEvent(
-          "downloadProgress",
-          [
-            "modelId": modelId,
-            "receivedBytes": received,
-            "totalBytes": total,
-          ])
+        let payload: [String: Any] = [
+          "modelId": modelId,
+          "receivedBytes": received,
+          "totalBytes": total,
+        ]
+        self?.sendEvent("downloadProgress", payload)
       }
       DownloadManager.shared.onStateChanged = { [weak self] state in
-        self?.sendEvent("downloadStateChanged", ["state": state])
+        let payload: [String: Any] = ["state": state]
+        self?.sendEvent("downloadStateChanged", payload)
       }
     }
 
@@ -33,117 +40,135 @@ public class ModelDownloadModule: Module {
     }
 
     AsyncFunction("verifyManifestSignature") {
-      (canonicalPayload: String, signatureBase64: String, promise: Promise) -> Void in
+      (canonicalPayload: String, signatureBase64: String) async throws -> Bool in
       do {
-        promise.resolve(
-          try ManifestVerifier.verify(
-            canonicalPayload: canonicalPayload, signatureBase64: signatureBase64))
+        let verified: Bool = try ManifestVerifier.verify(
+          canonicalPayload: canonicalPayload, signatureBase64: signatureBase64)
+        return verified
       } catch {
-        promise.reject(Self.codedException(error))
+        throw Self.codedException(error)
       }
     }
 
-    AsyncFunction("getReleaseKeyStatus") { (promise: Promise) -> Void in
-      promise.resolve([
-        "isPlaceholder": ManifestVerifier.isPlaceholderKey,
-        "fingerprintSha256": ManifestVerifier.keyFingerprintSha256 ?? NSNull(),
-      ])
+    AsyncFunction("getReleaseKeyStatus") { () async -> [String: Any] in
+      var payload: [String: Any] = [:]
+      payload["isPlaceholder"] = ManifestVerifier.isPlaceholderKey
+      if let fingerprint: String = ManifestVerifier.keyFingerprintSha256 {
+        payload["fingerprintSha256"] = fingerprint
+      } else {
+        payload["fingerprintSha256"] = NSNull()
+      }
+      return payload
     }
 
-    AsyncFunction("getFreeStorageBytes") { (promise: Promise) -> Void in
-      promise.resolve(ModelStore.shared.freeStorageBytes())
+    AsyncFunction("getFreeStorageBytes") { () async -> Int64 in
+      let bytes: Int64 = ModelStore.shared.freeStorageBytes()
+      return bytes
     }
 
     AsyncFunction("startDownload") {
-      (manifestJson: String, canonicalPayload: String, optionsJson: String,
-        promise: Promise) -> Void in
-      Task {
-        do {
-          let manifest = try Self.decode(ModelManifestData.self, from: manifestJson)
-          let options = try Self.decode(DownloadOptionsData.self, from: optionsJson)
-          let record = try await DownloadManager.shared.start(
-            manifest: manifest, canonicalPayload: canonicalPayload, options: options)
-          promise.resolve(record.asDictionary())
-        } catch {
-          promise.reject(Self.codedException(error))
-        }
+      (manifestJson: String, canonicalPayload: String, optionsJson: String)
+        async throws -> [String: Any] in
+      do {
+        let manifest: ModelManifestData = try Self.decode(
+          ModelManifestData.self, from: manifestJson)
+        let options: DownloadOptionsData = try Self.decode(
+          DownloadOptionsData.self, from: optionsJson)
+        let record: InstalledRecordData = try await DownloadManager.shared.start(
+          manifest: manifest, canonicalPayload: canonicalPayload, options: options)
+        let payload: [String: Any] = record.asDictionary()
+        return payload
+      } catch {
+        throw Self.codedException(error)
       }
     }
 
     AsyncFunction("resumeDownload") {
-      (modelId: String, optionsJson: String, promise: Promise) -> Void in
-      Task {
-        do {
-          let options = try Self.decode(DownloadOptionsData.self, from: optionsJson)
-          let record = try await DownloadManager.shared.resume(
-            modelId: modelId, options: options)
-          promise.resolve(record.asDictionary())
-        } catch {
-          promise.reject(Self.codedException(error))
-        }
+      (modelId: String, optionsJson: String) async throws -> [String: Any] in
+      do {
+        let options: DownloadOptionsData = try Self.decode(
+          DownloadOptionsData.self, from: optionsJson)
+        let record: InstalledRecordData = try await DownloadManager.shared.resume(
+          modelId: modelId, options: options)
+        let payload: [String: Any] = record.asDictionary()
+        return payload
+      } catch {
+        throw Self.codedException(error)
       }
     }
 
-    AsyncFunction("pauseDownload") { (modelId: String, promise: Promise) -> Void in
+    AsyncFunction("pauseDownload") { (modelId: String) async in
       DownloadManager.shared.pause(modelId: modelId)
-      promise.resolve(nil)
     }
 
-    AsyncFunction("cancelDownload") { (modelId: String, promise: Promise) -> Void in
+    AsyncFunction("cancelDownload") { (modelId: String) async in
       DownloadManager.shared.cancel(modelId: modelId)
-      promise.resolve(nil)
     }
 
-    AsyncFunction("discardDownload") { (modelId: String, promise: Promise) -> Void in
+    AsyncFunction("discardDownload") { (modelId: String) async in
       DownloadManager.shared.discard(modelId: modelId)
-      promise.resolve(nil)
     }
 
-    AsyncFunction("removeModel") { (modelId: String, promise: Promise) -> Void in
+    AsyncFunction("removeModel") { (modelId: String) async in
       DownloadManager.shared.discard(modelId: modelId)
       ModelStore.shared.removeModel(modelId: modelId)
-      promise.resolve(nil)
     }
 
-    AsyncFunction("getInstalledModel") { (modelId: String, promise: Promise) -> Void in
-      promise.resolve(ModelStore.shared.installedModel(modelId: modelId)?.asDictionary())
+    AsyncFunction("getInstalledModel") {
+      (modelId: String) async -> [String: Any]? in
+      let record: InstalledRecordData? = ModelStore.shared.installedModel(modelId: modelId)
+      guard let record else { return nil }
+      let payload: [String: Any] = record.asDictionary()
+      return payload
     }
 
-    AsyncFunction("listInstalledModels") { (promise: Promise) -> Void in
-      promise.resolve(
-        ModelStore.shared.listInstalledModels().map { $0.asDictionary() })
+    AsyncFunction("listInstalledModels") { () async -> [[String: Any]] in
+      let records: [InstalledRecordData] = ModelStore.shared.listInstalledModels()
+      var payload: [[String: Any]] = []
+      payload.reserveCapacity(records.count)
+      for record in records {
+        payload.append(record.asDictionary())
+      }
+      return payload
     }
 
     AsyncFunction("rollback") {
-      (modelId: String, runtimeVersion: String, promise: Promise) -> Void in
+      (modelId: String, runtimeVersion: String) async throws -> [String: Any] in
       do {
-        let record = try ModelStore.shared.rollback(
+        let record: InstalledRecordData = try ModelStore.shared.rollback(
           modelId: modelId, runtimeVersion: runtimeVersion)
-        promise.resolve(record.asDictionary())
+        let payload: [String: Any] = record.asDictionary()
+        return payload
       } catch {
-        promise.reject(Self.codedException(error))
+        throw Self.codedException(error)
       }
     }
 
     AsyncFunction("applyRevocation") {
-      (manifestJson: String, canonicalPayload: String, promise: Promise) -> Void in
+      (manifestJson: String, canonicalPayload: String) async throws -> [String: Any]? in
       do {
-        let manifest = try Self.decode(ModelManifestData.self, from: manifestJson)
+        let manifest: ModelManifestData = try Self.decode(
+          ModelManifestData.self, from: manifestJson)
         try ManifestVerifier.verifyAndBind(
           manifest: manifest, canonicalPayload: canonicalPayload)
         // If a revoked revision is mid-download, stop the transfer too.
         if manifest.revoked {
           DownloadManager.shared.discard(modelId: manifest.modelId)
         }
-        let record = try ModelStore.shared.applyRevocation(manifest: manifest)
-        promise.resolve(record?.asDictionary())
+        let record: InstalledRecordData? = try ModelStore.shared.applyRevocation(
+          manifest: manifest)
+        guard let record else { return nil }
+        let payload: [String: Any] = record.asDictionary()
+        return payload
       } catch {
-        promise.reject(Self.codedException(error))
+        throw Self.codedException(error)
       }
     }
 
-    AsyncFunction("getDownloadState") { (modelId: String, promise: Promise) -> Void in
-      promise.resolve(DownloadManager.shared.downloadState(modelId: modelId))
+    AsyncFunction("getDownloadState") {
+      (modelId: String) async -> [String: Any] in
+      let payload: [String: Any] = DownloadManager.shared.downloadState(modelId: modelId)
+      return payload
     }
   }
 
@@ -162,6 +187,9 @@ public class ModelDownloadModule: Module {
   private static func codedException(_ error: Error) -> Exception {
     if let failure = error as? ModelDownloadFailure {
       return Exception(name: failure.code, description: failure.message, code: failure.code)
+    }
+    if let exception = error as? Exception {
+      return exception
     }
     return Exception(
       name: "runtime_failure", description: error.localizedDescription, code: "runtime_failure")
