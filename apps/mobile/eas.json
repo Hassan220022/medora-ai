@@ -4,7 +4,6 @@
       "android": {
         "buildType": "apk"
       },
-      "channel": "development",
       "developmentClient": true,
       "distribution": "internal",
       "env": {
@@ -12,41 +11,46 @@
       },
       "ios": {
         "simulator": false
-      }
+      },
+      "credentialsSource": "remote",
+      "environment": "development"
     },
     "preview": {
       "android": {
         "buildType": "apk"
       },
-      "channel": "preview",
       "distribution": "internal",
       "env": {
         "APP_VARIANT": "preview"
       },
       "ios": {
         "simulator": false
-      }
+      },
+      "credentialsSource": "remote",
+      "environment": "preview"
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
       },
       "autoIncrement": true,
-      "channel": "production",
       "env": {
         "APP_VARIANT": "production"
-      }
+      },
+      "credentialsSource": "remote",
+      "environment": "production"
     },
     "development-simulator": {
       "developmentClient": true,
       "distribution": "internal",
-      "channel": "development",
       "env": {
         "APP_VARIANT": "development"
       },
       "ios": {
         "simulator": true
-      }
+      },
+      "credentialsSource": "remote",
+      "environment": "development"
     }
   },
   "cli": {
