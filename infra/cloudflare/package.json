@@ -1,0 +1,18 @@
+{
+  "description": "Signed model-download Worker for the private medora-models R2 bucket. Outside the pnpm workspace (apps/*, packages/*); zero runtime dependencies.",
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "@types/node": "^22.0.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "name": "@medora/cloudflare-model-download",
+  "private": true,
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

@@ -1,0 +1,31 @@
+# Medora AI model-download Worker — TEMPLATE. No secrets in this file.
+# Copy/adjust placeholders (account, route) at deploy time; set the secret with:
+#   wrangler secret put DOWNLOAD_TOKEN_SECRET
+# See README.md in this directory for the full runbook.
+name = "medora-model-download"
+main = "src/worker.ts"
+compatibility_date = "2025-01-01"
+workers_dev = false
+
+# Custom domain route placeholder — replace with the real downloads hostname
+# once DNS/WAF are configured (README.md "DNS and WAF"). Until then deploy
+# without a route (workers_dev stays false) or use a staging hostname.
+# routes = [
+#   { pattern = "downloads.example.invalid", custom_domain = true },
+# ]
+
+[vars]
+# Seconds of clock skew tolerated when verifying token iat/exp.
+TOKEN_CLOCK_SKEW_SECONDS = "60"
+# Non-secret environment label for dashboards/log correlation.
+ENVIRONMENT = "production"
+
+# Private bucket: no public access, no r2.dev subdomain. This Worker is the
+# only read path and requires a short-lived HMAC token per request.
+[[r2_buckets]]
+binding = "MODELS"
+bucket_name = "medora-models"
+
+[observability]
+enabled = true
+# Keep logs PHI-free: never log Authorization headers, tokens, or subjects.

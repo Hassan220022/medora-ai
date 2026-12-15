@@ -1,0 +1,173 @@
+{
+  "$id": "urn:medora-ai:model-manifest:1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "JSON Schema mirror of ModelManifestSchema in packages/contracts/src/index.ts, tightened with additionalProperties:false and canonical patterns. downloadBytes MUST be the exact measured byte count of the whole .litertlm file at signing time; an approximate or placeholder value must never be signed or shipped. See ../README.md.",
+  "properties": {
+    "chunks": {
+      "description": "Immutable download chunks in file order. Indexes must be contiguous starting at 0 and bytes must sum exactly to downloadBytes (enforced by scripts/validate-manifest.mjs; JSON Schema cannot express the sum). Each chunk must stay within 128-256 MiB so it remains under the 512 MB CDN cacheable-object limit, except a smaller final tail chunk.",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "index": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[A-Fa-f0-9]{64}$",
+            "type": "string"
+          },
+          "url": {
+            "description": "HTTPS chunk URL. No PHI, no user identifiers, and no long-lived secrets/tokens in the URL. Example manifests use example.invalid, which must never ship.",
+            "format": "uri",
+            "pattern": "^https://[^\\s]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "bytes",
+          "sha256",
+          "url"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "downloadBytes": {
+      "description": "EXACT byte count of the whole model file, measured from the approved artifact at signing time. Must equal the sum of chunks[].bytes. Approximate marketing sizes (e.g. '4.69 GB') are not acceptable here.",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "licenseNotice": {
+      "description": "Short notice shown/recorded at install time, pointing at the governing terms (HAI-DEF for MedGemma). Full gate summary: ../licenses/HAI-DEF-NOTICE.md.",
+      "maxLength": 2000,
+      "minLength": 1,
+      "type": "string"
+    },
+    "modelId": {
+      "description": "Stable model identifier, e.g. medgemma-2-e4b-it. No PHI, no user identifiers.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "type": "string"
+    },
+    "policyVersion": {
+      "description": "Version of the medical safety policy this model revision was validated against.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "type": "string"
+    },
+    "revision": {
+      "description": "Immutable revision of the exact weights file. A new weights file is always a new revision; never mutate a published revision.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+      "type": "string"
+    },
+    "revoked": {
+      "default": false,
+      "description": "When true, this revision must not be newly installed and an installed copy must be disabled/removed per the revocation runbook once the device sees this signed manifest. Optional in input because the contracts schema defaults it to false; publishers should always emit it explicitly.",
+      "type": "boolean"
+    },
+    "runtimeMinVersion": {
+      "description": "Minimum LiteRT-LM runtime version (semver). MedGemma 2 requires >= 0.20.1 per PRD section 4; the app must refuse to load below this floor.",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-((?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\\.(?:0|[1-9]\\d*|\\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\\+([0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*))?$",
+      "type": "string"
+    },
+    "sha256": {
+      "description": "SHA-256 of the whole reassembled model file, hex. Canonical form is lowercase; verifiers compare case-insensitively to match the contracts regex.",
+      "pattern": "^[A-Fa-f0-9]{64}$",
+      "type": "string"
+    },
+    "signature": {
+      "description": "Signature over the canonical manifest (see ../README.md 'Signing'), verified against the release public key embedded in the app. Placeholder values must never ship; scripts/validate-manifest.mjs --strict fails on them.",
+      "maxLength": 4096,
+      "minLength": 1,
+      "type": "string"
+    },
+    "signedAt": {
+      "description": "RFC 3339 timestamp of manifest signing.",
+      "format": "date-time",
+      "type": "string"
+    },
+    "supportedFeatures": {
+      "description": "Features certified for this revision. Listing a feature here does not certify it on every device; per-device feature gating still applies (PRD section 4).",
+      "items": {
+        "enum": [
+          "text",
+          "vision",
+          "audio",
+          "tool_calling"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "signatureAlgorithm": {
+      "type": "string",
+      "enum": [
+        "ed25519"
+      ],
+      "default": "ed25519"
+    },
+    "keyId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Signing key identifier; enables rotation without app update"
+    },
+    "hardwareVariants": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "variantId",
+          "backend",
+          "minRamBytes"
+        ],
+        "properties": {
+          "variantId": {
+            "type": "string"
+          },
+          "backend": {
+            "type": "string",
+            "enum": [
+              "cpu",
+              "gpu",
+              "tpu"
+            ]
+          },
+          "minRamBytes": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "default": []
+    }
+  },
+  "required": [
+    "modelId",
+    "revision",
+    "runtimeMinVersion",
+    "downloadBytes",
+    "sha256",
+    "chunks",
+    "licenseNotice",
+    "policyVersion",
+    "supportedFeatures",
+    "signedAt",
+    "signature",
+    "keyId"
+  ],
+  "title": "Medora AI Model Manifest",
+  "type": "object"
+}

@@ -1,0 +1,40 @@
+{
+  "packId": "example-synthetic-pack",
+  "version": "0.1.0",
+  "jurisdiction": "EG",
+  "language": "en",
+  "clinicalOwner": {
+    "name": "PLACEHOLDER - no clinical owner assigned",
+    "role": "placeholder",
+    "organization": "Medora AI (example only)"
+  },
+  "review": {
+    "reviewedAt": "2026-12-15T00:00:00Z",
+    "expiresAt": "2027-01-15T00:00:00Z",
+    "reviewer": "PLACEHOLDER - not clinically reviewed",
+    "nextReviewDue": "2027-01-15T00:00:00Z"
+  },
+  "rights": {
+    "license": "PLACEHOLDER - synthetic text authored for format testing; no third-party rights",
+    "source": "model-registry/reference-packs/example-pack.example.json",
+    "redistributionAllowed": false,
+    "attribution": "Synthetic example; do not redistribute as clinical content."
+  },
+  "chunks": [
+    {
+      "chunkId": "synthetic-chunk-0001",
+      "title": "Synthetic format-test chunk (not clinical)",
+      "text": "SYNTHETIC PLACEHOLDER - NOT CLINICAL CONTENT. This chunk exists only to exercise the reference-pack format, hashing, FTS5 indexing, and citation plumbing. It contains no medical information and must never ground a patient- or clinician-facing answer.",
+      "sha256": "144a0a12c3e4627ce923da02ef36b839bd3f1e15ef2ef61ed98e93f2dd5f3fb2",
+      "sourceSpan": {
+        "sourceId": "synthetic-source-0001",
+        "locator": "example-pack.example.json, chunk synthetic-chunk-0001",
+        "startOffset": 0,
+        "endOffset": 250
+      }
+    }
+  ],
+  "signedAt": "2026-12-15T00:00:00Z",
+  "signature": "PLACEHOLDER-NOT-A-SIGNATURE",
+  "revoked": false
+}

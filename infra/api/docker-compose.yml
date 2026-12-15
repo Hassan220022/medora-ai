@@ -1,0 +1,73 @@
+# Medora AI API — LOCAL DEVELOPMENT ONLY.
+# Synthetic data only. Never use these credentials, dev auth, or this
+# Postgres instance for staging/production or real patient data.
+# Production: Neon PostgreSQL + managed hosting (see README.md in this folder).
+
+services:
+  api:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile
+    environment:
+      # Overrides the image's production default; dev auth is refused in
+      # production, so this must stay development for local compose.
+      MEDORA_ENVIRONMENT: development
+      # Local compose Postgres (service name resolves inside the network).
+      DATABASE_URL: postgresql+psycopg://medora:medora_dev_only@postgres:5432/medora
+      # Direct (non-pooled) URL for migrations; same locally, separate on Neon.
+      DATABASE_URL_DIRECT: postgresql+psycopg://medora:medora_dev_only@postgres:5432/medora
+      # Dev auth accepts X-Dev-* headers. Local only; MUST be false elsewhere.
+      MEDORA_DEV_AUTH: "true"
+      MEDORA_REQUIRE_MFA_FOR_PROFESSIONALS: "true"
+      # OIDC (fill from your provider for anything beyond local dev auth).
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-medora-api}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      # Signs model/reference manifests. Local placeholder only.
+      MANIFEST_SIGNING_KEY: ${MANIFEST_SIGNING_KEY:-dev-only-signing-key-change-me}
+      # Cloudflare R2 (S3-compatible). Empty locally: presign endpoints 503
+      # until real dev-bucket credentials are supplied via the shell/.env.
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_MODELS: ${R2_BUCKET_MODELS:-medora-models-dev}
+      R2_BUCKET_DOCUMENTS: ${R2_BUCKET_DOCUMENTS:-medora-documents-private-dev}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:3000}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: medora
+      POSTGRES_USER: medora
+      POSTGRES_PASSWORD: medora_dev_only
+    ports:
+      # Localhost only; do not expose the dev database on the LAN.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - medora_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medora -d medora"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  medora_postgres_data:

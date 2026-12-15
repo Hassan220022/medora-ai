@@ -1,0 +1,178 @@
+{
+  "modelId": "medgemma-2-e4b-it",
+  "revision": "PLACEHOLDER-REVISION-TO-MEASURE",
+  "runtimeMinVersion": "0.20.1",
+  "downloadBytes": 4690000000,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "chunks": [
+    {
+      "index": 0,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000000.bin"
+    },
+    {
+      "index": 1,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000001.bin"
+    },
+    {
+      "index": 2,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000002.bin"
+    },
+    {
+      "index": 3,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000003.bin"
+    },
+    {
+      "index": 4,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000004.bin"
+    },
+    {
+      "index": 5,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000005.bin"
+    },
+    {
+      "index": 6,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000006.bin"
+    },
+    {
+      "index": 7,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000007.bin"
+    },
+    {
+      "index": 8,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000008.bin"
+    },
+    {
+      "index": 9,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000009.bin"
+    },
+    {
+      "index": 10,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000010.bin"
+    },
+    {
+      "index": 11,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000011.bin"
+    },
+    {
+      "index": 12,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000012.bin"
+    },
+    {
+      "index": 13,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000013.bin"
+    },
+    {
+      "index": 14,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000014.bin"
+    },
+    {
+      "index": 15,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000015.bin"
+    },
+    {
+      "index": 16,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000016.bin"
+    },
+    {
+      "index": 17,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000017.bin"
+    },
+    {
+      "index": 18,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000018.bin"
+    },
+    {
+      "index": 19,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000019.bin"
+    },
+    {
+      "index": 20,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000020.bin"
+    },
+    {
+      "index": 21,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000021.bin"
+    },
+    {
+      "index": 22,
+      "bytes": 201326592,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000022.bin"
+    },
+    {
+      "index": 23,
+      "bytes": 59488384,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "url": "https://example.invalid/medora/models/medgemma-2-e4b-it/PLACEHOLDER-REVISION/chunks/000023.bin"
+    }
+  ],
+  "licenseNotice": "PLACEHOLDER example only - not for distribution. MedGemma is governed by Google's Health AI Developer Foundations (HAI-DEF) terms and prohibited use policy. Redistribution, notices, and user restrictions must be verified and legally reviewed before any real manifest is signed or any weights are hosted. See model-registry/licenses/HAI-DEF-NOTICE.md. downloadBytes here is a documented approximate placeholder (4.69 GB); the exact measured byte count is PLACEHOLDER_TO_MEASURE and must replace it at signing time.",
+  "policyVersion": "0.1.0-placeholder",
+  "supportedFeatures": [
+    "text",
+    "vision",
+    "audio",
+    "tool_calling"
+  ],
+  "signedAt": "2026-12-15T00:00:00Z",
+  "signature": "PLACEHOLDER-NOT-A-SIGNATURE",
+  "revoked": false,
+  "signatureAlgorithm": "ed25519",
+  "keyId": "PLACEHOLDER_KEY_ID_TO_GENERATE_AFTER_HAI_DEF_APPROVAL",
+  "hardwareVariants": [
+    {
+      "variantId": "gpu-standard",
+      "backend": "gpu",
+      "minRamBytes": 12884901888
+    },
+    {
+      "variantId": "cpu-fallback",
+      "backend": "cpu",
+      "minRamBytes": 12884901888
+    }
+  ]
+}
