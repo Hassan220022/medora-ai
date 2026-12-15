@@ -89,7 +89,7 @@ object OcrService {
         "warnings" to emptyList<String>()
       )
     } catch (e: Exception) {
-      if (e is expo.modules.core.errors.CodedException) throw e
+      if (e is expo.modules.kotlin.exception.CodedException) throw e
       throw documentError("io_error", "OCR failed on this image.")
     } finally {
       recognizer.close()
