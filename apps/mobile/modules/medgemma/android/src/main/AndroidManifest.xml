@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Permissions are declared by apps/mobile/plugins/withMedoraNative.js
+       at the app level; this library manifest intentionally adds none. -->
+</manifest>

@@ -1,0 +1,38 @@
+plugins {
+  id 'com.android.library'
+  id 'kotlin-android'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'ai.medora'
+version = '0.1.0'
+
+android {
+  namespace 'ai.medora.modeldownload'
+  compileSdk safeExtGet('compileSdkVersion', 35)
+
+  defaultConfig {
+    // PRD baseline Android 13+; also the first release with JCA Ed25519.
+    minSdkVersion safeExtGet('minSdkVersion', 33)
+    targetSdkVersion safeExtGet('targetSdkVersion', 35)
+  }
+
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+
+  kotlinOptions {
+    jvmTarget = '17'
+  }
+}
+
+dependencies {
+  implementation project(':expo-modules-core')
+
+  // Pinned exact versions (PRD §3: no dynamic Gradle versions in production).
+  implementation 'androidx.work:work-runtime-ktx:2.10.0'
+  implementation 'androidx.core:core-ktx:1.15.0'
+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+}

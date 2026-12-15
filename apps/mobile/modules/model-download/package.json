@@ -1,0 +1,20 @@
+{
+  "name": "medora-model-download",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Signed-manifest model download and lifecycle (background transfer, chunk verification, atomic install, rollback, revocation) for Medora AI.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "expo-modules-core": "*"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "vitest": "^3.2.0",
+    "@types/node": "^22.0.0"
+  }
+}
