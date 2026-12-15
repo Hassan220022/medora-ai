@@ -26,15 +26,16 @@ Pod::Spec.new do |s|
 
   # LiteRTLM via Swift Package Manager, exact pin (PRD §3: no floating SPM
   # versions; PRD §4: LiteRT-LM >= 0.20.1 for MedGemma 2 E4B).
-  # `spm_dependency` is provided by React Native's react_native_pods.rb
-  # (RN >= 0.75) as a private top-level helper, hence `respond_to?(..., true)`;
-  # guarded so `pod install` still succeeds (with the
-  # adapter reporting runtime_failure) if the helper is unavailable, in
-  # which case apps/mobile/plugins/withMedoraNative.js adds the same
-  # package to the Xcode project instead. Exactly one of the two paths
-  # must be active in a release build — verify at the device spike that
-  # the LiteRTLM product links into this target on EAS (PRD §4), including
-  # the repository URL and the exact 0.20.1 tag spelling.
+  # THIS IS THE ONLY iOS LINK PATH. RN's spm_dependency (react_native_pods.rb,
+  # present since RN 0.75; verified in RN 0.88 scripts/cocoapods/spm.rb)
+  # adds the LiteRTLM product to THIS pod target in the Pods project, and
+  # s.static_framework = true merges it into libMedgemma.a, which the app
+  # links once. Do NOT also add LiteRTLM to the app target (config-plugin
+  # pbxproj patch did exactly that -> 898 duplicate symbols, EAS 2026-12-16;
+  # patch removed from plugins/withMedoraNative.js).
+  # Guarded only so podspec evaluation outside RN does not crash; in a real
+  # Expo/RN build the helper always exists, and without it `import LiteRTLM`
+  # fails loudly at compile time rather than silently mislinking.
   if respond_to?(:spm_dependency, true)
     spm_dependency(
       s,
