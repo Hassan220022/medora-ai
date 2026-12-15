@@ -170,6 +170,6 @@ object VaultCrypto {
   }
 
   private fun mapError(e: Exception): Exception =
-    if (e is expo.modules.core.errors.CodedException) e
+    if (e is expo.modules.kotlin.exception.CodedException) e
     else vaultError("io_error", "Vault file operation failed.")
 }
