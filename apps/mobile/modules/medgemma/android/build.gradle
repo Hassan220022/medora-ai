@@ -26,6 +26,14 @@ android {
 
   kotlinOptions {
     jvmTarget = '17'
+    // litertlm-android 0.20.1 (and its kotlin-stdlib 2.4.0) were compiled
+    // with Kotlin 2.4 metadata; the Expo SDK 58 Kotlin compiler is 2.2.0
+    // and otherwise fails :medgemma:compileDebugKotlin with
+    // "Incompatible classes were found in dependencies" (metadata 2.4.0,
+    // expected 2.2.0). Scoped to this module only: it is the sole consumer
+    // of the LiteRT-LM artifact. Remove once the project Kotlin compiler
+    // reaches 2.4+.
+    freeCompilerArgs += ['-Xskip-metadata-version-check']
   }
 
   lint {
