@@ -14,7 +14,6 @@ const {
   stripLiteRtDependency,
   mergeAndroidPermissions,
   mergeInfoPlist,
-  patchPbxprojForLiteRTLM,
 } = plugin;
 
 describe("mergeInfoPlist", () => {
@@ -97,58 +96,14 @@ describe("gradle helpers", () => {
   });
 });
 
-const SYNTHETIC_PBXPROJ = [
-  "// !$*UTF8*$!",
-  "{",
-  "\tarchiveVersion = 1;",
-  "\tclasses = {",
-  "\t};",
-  "\tobjectVersion = 56;",
-  "\tobjects = {",
-  "",
-  "/* Begin PBXNativeTarget section */",
-  "\t\tABCDEF0123456789ABCDEF01 /* Medora */ = {",
-  "\t\t\tisa = PBXNativeTarget;",
-  "\t\t\tname = Medora;",
-  "\t\t};",
-  "/* End PBXNativeTarget section */",
-  "",
-  "/* Begin PBXProject section */",
-  "\t\tABCDEF0123456789ABCDEF02 /* Project object */ = {",
-  "\t\t\tisa = PBXProject;",
-  "\t\t\tmainGroup = ABCDEF0123456789ABCDEF03;",
-  "\t\t};",
-  "/* End PBXProject section */",
-  "\t};",
-  "\trootObject = ABCDEF0123456789ABCDEF02 /* Project object */;",
-  "}",
-  "",
-].join("\n");
-
-describe("patchPbxprojForLiteRTLM", () => {
-  it("adds the exact-version SPM package, product dependency and references", () => {
-    const result = patchPbxprojForLiteRTLM(SYNTHETIC_PBXPROJ);
-    expect(result.changed).toBe(true);
-    expect(result.content).toContain("XCRemoteSwiftPackageReference");
-    expect(result.content).toContain("https://github.com/google-ai-edge/LiteRT-LM");
-    expect(result.content).toContain("kind = exactVersion;");
-    expect(result.content).toContain("version = 0.20.1;");
-    expect(result.content).toContain("productName = LiteRTLM;");
-    expect(result.content).toContain("packageReferences = (");
-    expect(result.content).toContain("packageProductDependencies = (");
-  });
-
-  it("is idempotent", () => {
-    const once = patchPbxprojForLiteRTLM(SYNTHETIC_PBXPROJ);
-    const twice = patchPbxprojForLiteRTLM(once.content);
-    expect(twice.changed).toBe(false);
-    expect(twice.reason).toBe("already-present");
-    expect(twice.content).toBe(once.content);
-  });
-
-  it("refuses to patch when anchors are missing", () => {
-    const result = patchPbxprojForLiteRTLM("{ objects = {}; }");
-    expect(result.changed).toBe(false);
-    expect(result.reason).toBe("anchors-not-found");
+describe("LiteRTLM single-link regression", () => {
+  it("plugin does not add LiteRTLM to the app target (podspec spm_dependency is the only path)", () => {
+    expect(plugin.patchPbxprojForLiteRTLM).toBeUndefined();
+    const source = require("fs").readFileSync(
+      require("path").join(__dirname, "..", "withMedoraNative.js"),
+      "utf8",
+    );
+    expect(source).not.toContain("XCRemoteSwiftPackageReference");
+    expect(source).not.toContain("packageProductDependencies");
   });
 });
