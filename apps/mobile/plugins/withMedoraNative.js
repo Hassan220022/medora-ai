@@ -10,9 +10,11 @@
  * Wires (PRD §3/§4/§5):
  * - iOS Info.plist permission strings (camera, photo library, microphone,
  *   Face ID) and the Data Protection entitlement.
- * - iOS LiteRTLM Swift package (exact 0.20.1) into the Xcode project —
- *   fallback/complement to the podspec `spm_dependency` in
- *   modules/medgemma/ios/Medgemma.podspec; exactly one path must be active.
+ * - iOS LiteRTLM is NOT added here. It links exactly once via
+ *   `spm_dependency` in modules/medgemma/ios/Medgemma.podspec (into the
+ *   Medgemma pod target; static_framework merges it into libMedgemma.a).
+ *   Adding the same SPM product to the app target too caused 898
+ *   duplicate-symbol link errors (EAS, 2026-12-16) — do not re-add.
  * - Android permissions (CAMERA, RECORD_AUDIO, POST_NOTIFICATIONS,
  *   FOREGROUND_SERVICE_DATA_SYNC for the model-download foreground service).
  * - Android backup / data-extraction rules excluding model files, vault
@@ -178,95 +180,6 @@ function stripLiteRtDependency(gradle) {
     .join("\n");
 }
 
-// Deterministic 24-hex-char pbxproj object IDs (idempotent re-runs).
-const SPM_PACKAGE_REF_ID = "AA11BB22CC33DD44EE55FF01";
-const SPM_PRODUCT_DEP_ID = "AA11BB22CC33DD44EE55FF02";
-
-/**
- * Add the LiteRTLM remote Swift package (exact version) to an Xcode
- * project.pbxproj. Returns { content, changed, reason }. Idempotent.
- * Anchors are the standard Expo-generated pbxproj shapes; if they are not
- * found nothing is written and the caller warns — the podspec
- * `spm_dependency` path is then the one that must be verified instead.
- * VERIFY AT DEVICE SPIKE: open the generated project in Xcode and confirm
- * the LiteRTLM product is linked to the app target (and, via the podspec,
- * to the Medgemma module target) before any release build.
- */
-function patchPbxprojForLiteRTLM(content, version) {
-  const exactVersion = version || LITERT_LM_VERSION;
-  if (content.includes("XCRemoteSwiftPackageReference") && content.includes("LiteRT-LM")) {
-    return { content, changed: false, reason: "already-present" };
-  }
-  if (!/isa = PBXProject;/.test(content) || !/isa = PBXNativeTarget;/.test(content)) {
-    return { content, changed: false, reason: "anchors-not-found" };
-  }
-
-  let next = content;
-
-  // 1. packageReferences on the PBXProject object.
-  if (/packageReferences = \(/.test(next)) {
-    next = next.replace(
-      /packageReferences = \(\n/,
-      `packageReferences = (\n\t\t\t\t${SPM_PACKAGE_REF_ID} /* XCRemoteSwiftPackageReference "LiteRT-LM" */,\n`,
-    );
-  } else if (/mainGroup = [0-9A-Fa-f]+[^;]*;/.test(next)) {
-    next = next.replace(
-      /(mainGroup = [0-9A-Fa-f]+[^;]*;)/,
-      `$1\n\t\t\tpackageReferences = (\n\t\t\t\t${SPM_PACKAGE_REF_ID} /* XCRemoteSwiftPackageReference "LiteRT-LM" */,\n\t\t\t);`,
-    );
-  } else {
-    return { content, changed: false, reason: "anchors-not-found" };
-  }
-
-  // 2. packageProductDependencies on the first PBXNativeTarget (app target
-  //    in Expo-generated projects).
-  if (/packageProductDependencies = \(/.test(next)) {
-    next = next.replace(
-      /packageProductDependencies = \(\n/,
-      `packageProductDependencies = (\n\t\t\t\t${SPM_PRODUCT_DEP_ID} /* LiteRTLM */,\n`,
-    );
-  } else {
-    next = next.replace(
-      /(isa = PBXNativeTarget;)/,
-      `$1\n\t\t\tpackageProductDependencies = (\n\t\t\t\t${SPM_PRODUCT_DEP_ID} /* LiteRTLM */,\n\t\t\t);`,
-    );
-  }
-
-  // 3. Object definitions, inserted before the closing of `objects`.
-  const definitions = [
-    "/* Begin XCRemoteSwiftPackageReference section */",
-    `\t\t${SPM_PACKAGE_REF_ID} /* XCRemoteSwiftPackageReference "LiteRT-LM" */ = {`,
-    "\t\t\tisa = XCRemoteSwiftPackageReference;",
-    `\t\t\trepositoryURL = "${LITERT_LM_SPM_URL}";`,
-    "\t\t\trequirement = {",
-    "\t\t\t\tkind = exactVersion;",
-    `\t\t\t\tversion = ${exactVersion};`,
-    "\t\t\t};",
-    "\t\t};",
-    "/* End XCRemoteSwiftPackageReference section */",
-    "",
-    "/* Begin XCSwiftPackageProductDependency section */",
-    `\t\t${SPM_PRODUCT_DEP_ID} /* LiteRTLM */ = {`,
-    "\t\t\tisa = XCSwiftPackageProductDependency;",
-    `\t\t\tpackage = ${SPM_PACKAGE_REF_ID} /* XCRemoteSwiftPackageReference "LiteRT-LM" */;`,
-    "\t\t\tproductName = LiteRTLM;",
-    "\t\t};",
-    "/* End XCSwiftPackageProductDependency section */",
-    "",
-  ].join("\n");
-
-  const objectsClose = /\n\t\};\n\trootObject =/.exec(next);
-  if (!objectsClose) {
-    return { content, changed: false, reason: "anchors-not-found" };
-  }
-  next =
-    next.slice(0, objectsClose.index + 1) +
-    definitions +
-    next.slice(objectsClose.index + 1);
-
-  return { content: next, changed: true, reason: "patched" };
-}
-
 function validateOptions(options) {
   const opts = options || {};
   if (
@@ -334,35 +247,6 @@ function withMedoraNative(config, options) {
       modConfig.modResults["com.apple.developer.default-data-protection"] = dataProtection;
       return modConfig;
     });
-  }
-
-  // --- iOS: LiteRTLM SPM package into the Xcode project ---
-  if (opts.iosSpmPatch !== false) {
-    config = withDangerousMod(config, [
-      "ios",
-      (modConfig) => {
-        const iosRoot = path.join(modConfig.modRequest.projectRoot, "ios");
-        if (fs.existsSync(iosRoot)) {
-          for (const entry of fs.readdirSync(iosRoot)) {
-            if (!entry.endsWith(".xcodeproj")) continue;
-            const pbxprojPath = path.join(iosRoot, entry, "project.pbxproj");
-            if (!fs.existsSync(pbxprojPath)) continue;
-            const original = fs.readFileSync(pbxprojPath, "utf8");
-            const result = patchPbxprojForLiteRTLM(original, opts.liteRtLmVersion);
-            if (result.changed) {
-              fs.writeFileSync(pbxprojPath, result.content);
-            } else if (result.reason === "anchors-not-found") {
-              console.warn(
-                "[withMedoraNative] Could not patch project.pbxproj for " +
-                  "LiteRTLM SPM (anchors not found). Verify the podspec " +
-                  "spm_dependency path links LiteRTLM instead.",
-              );
-            }
-          }
-        }
-        return modConfig;
-      },
-    ]);
   }
 
   // --- Android: permissions (config level + manifest mod) ---
@@ -484,5 +368,4 @@ module.exports.buildDataExtractionRulesXml = buildDataExtractionRulesXml;
 module.exports.assertSqlCipher = assertSqlCipher;
 module.exports.ensureGoogleMaven = ensureGoogleMaven;
 module.exports.stripLiteRtDependency = stripLiteRtDependency;
-module.exports.patchPbxprojForLiteRTLM = patchPbxprojForLiteRTLM;
 module.exports.validateOptions = validateOptions;

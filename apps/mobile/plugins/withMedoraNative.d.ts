@@ -13,12 +13,8 @@ export interface WithMedoraNativeOptions {
   dataProtection?: "complete" | "completeUnlessOpen" | "completeUntilFirstUserAuthentication" | "none";
   /** Override any generated Info.plist permission string. */
   infoPlistOverrides?: Record<string, string>;
-  /** Patch project.pbxproj with the LiteRTLM SPM package. Default: true. */
-  iosSpmPatch?: boolean;
   /** Add google() + exact litertlm-android pin to Gradle. Default: true. */
   androidGradleDependency?: boolean;
-  /** Exact LiteRT-LM version for the SPM patch. Default: "0.20.1". */
-  liteRtLmVersion?: string;
   /** Downgrade missing expo-sqlite to a no-op (non-medical dev builds only). */
   allowMissingSqlCipher?: boolean;
 }
@@ -58,10 +54,6 @@ export declare function assertSqlCipher(
 ): boolean;
 export declare function ensureGoogleMaven(gradle: string): string;
 export declare function stripLiteRtDependency(gradle: string): string;
-export declare function patchPbxprojForLiteRTLM(
-  content: string,
-  version?: string,
-): { content: string; changed: boolean; reason: string };
 export declare function validateOptions(
   options?: WithMedoraNativeOptions,
 ): WithMedoraNativeOptions;

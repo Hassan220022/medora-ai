@@ -24,26 +24,24 @@ Expo loads it without a build step). Add it to the app config **after**
 | SQLCipher | Asserts `expo-sqlite` is present with `useSQLCipher: true`; throws with an actionable message otherwise (PRD §5). `allowMissingSqlCipher` downgrades only for non-medical dev builds. |
 | iOS Info.plist | `NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSMicrophoneUsageDescription`, `NSFaceIDUsageDescription` (override via `infoPlistOverrides`). |
 | iOS entitlements | `com.apple.developer.default-data-protection` (default `NSFileProtectionCompleteUntilFirstUserAuthentication`; `dataProtection: "complete"` is stricter — background download/write while locked will fail, choose deliberately). |
-| iOS SPM | Patches `ios/*.xcodeproj/project.pbxproj` with the LiteRTLM remote Swift package, exact `0.20.1`, idempotently (`iosSpmPatch: false` to disable). |
+| iOS SPM | Deliberately NOT handled here: LiteRTLM links exactly once via `spm_dependency` in `modules/medgemma/ios/Medgemma.podspec`. Adding it to the app target too caused 898 duplicate symbols (2026-12-16). |
 | Android permissions | `CAMERA`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` (model-download foreground service; the service itself is declared by the sibling download module). |
 | Android backup | `allowBackup=false`, `fullBackupContent=@xml/medora_backup_rules`, `dataExtractionRules=@xml/medora_data_extraction_rules`; generated XML excludes `file/models/`, `file/vault/`, `file/medora/`, all databases, all shared preferences (wrapped keys), and external storage from cloud backup **and** device transfer. |
 | Android Gradle | Ensures `google()` Maven repo and strips any app-level `com.google.ai.edge.litertlm:litertlm-android` dependency: the exact 0.20.1 pin lives only in the medgemma module's `build.gradle` (app-level pin pulled kotlin-stdlib 2.4.0 into `:app` compile and failed `:app:compileDebugKotlin`, EAS a9bcb312). Also sets `android.minSdkVersion=33` via gradle properties (LiteRT-LM library floor; app default 24 fails manifest merger). |
 
 ### Options
 
-`dataProtection`, `infoPlistOverrides`, `iosSpmPatch`,
-`androidGradleDependency`, `liteRtLmVersion`, `allowMissingSqlCipher` —
+`dataProtection`, `infoPlistOverrides`,
+`androidGradleDependency`, `allowMissingSqlCipher` —
 see `withMedoraNative.d.ts`.
 
 ### Verification limits / device-spike checks
 
-- **SPM linkage**: there are two paths for LiteRTLM on iOS — this plugin's
-  pbxproj patch (app target) and `spm_dependency` in
-  `modules/medgemma/ios/Medgemma.podspec` (module target). Exactly one
-  coherent path must be active; prove on EAS that the LiteRTLM product
-  links into the Medgemma module target, open the generated project in
-  Xcode, and confirm the package resolves at exact 0.20.1. If pbxproj
-  anchors are not found the plugin warns and writes nothing.
+- **SPM linkage**: exactly one path — `spm_dependency` in
+  `modules/medgemma/ios/Medgemma.podspec` adds LiteRTLM (exact 0.20.1) to
+  the Medgemma pod target; `static_framework` merges it into
+  libMedgemma.a. Never add the product to the app target as well
+  (898 duplicate symbols, EAS 2026-12-16).
 - **Data Protection entitlement** requires the capability on the App ID /
   provisioning profile, or signing fails. Enable it in the Apple developer
   portal before release builds; test locked-device behaviour (model
