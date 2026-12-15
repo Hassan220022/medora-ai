@@ -10,6 +10,7 @@ permissions:
 jobs:
   migrate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Fetch env from Infisical
@@ -27,7 +28,8 @@ jobs:
         run: |
           export DATABASE_URL="${DATABASE_URL/postgresql:\/\//postgresql+psycopg:\/\/}"
           uv sync --frozen
-          uv run alembic upgrade head
+          timeout 30 uv run python -c "import os; from sqlalchemy import create_engine, text; e=create_engine(os.environ['DATABASE_URL'], connect_args={'connect_timeout':15}); print(e.connect().execute(text('select 1')).scalar())"
+          timeout 120 uv run alembic upgrade head
           uv run alembic current
       - name: Verify tables and RLS
         working-directory: apps/api
