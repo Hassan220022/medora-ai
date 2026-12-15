@@ -329,10 +329,14 @@ final class KeyManager {
   private func biometryMethod() -> String {
     let context = LAContext()
     _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+    // .opticID is iOS 17+; the pod deploys to iOS 16.4, so it cannot appear
+    // in the switch unguarded.
+    if #available(iOS 17.0, *), context.biometryType == .opticID {
+      return "optic_id"
+    }
     switch context.biometryType {
     case .faceID: return "face_id"
     case .touchID: return "touch_id"
-    case .opticID: return "optic_id"
     default: return "none"
     }
   }
@@ -401,8 +405,10 @@ final class KeyManager {
   }
 
   private func metadata(vaultId: String) -> Metadata? {
-    guard let data = try? keychainLoad(account: metaAccount(vaultId), context: nil),
-      let data
+    // keychainLoad returns Data? and throws; `try?` flattens Data?? to Data?,
+    // so a single binding unwraps it (a second `let data` would bind the
+    // already-unwrapped Data and fail to compile).
+    guard let data = try? keychainLoad(account: metaAccount(vaultId), context: nil)
     else { return nil }
     return try? JSONDecoder().decode(Metadata.self, from: data)
   }
