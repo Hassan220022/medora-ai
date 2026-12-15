@@ -1,0 +1,153 @@
+/** English core resources (source locale). Screens: t(key, "English default"). */
+export const en = {
+  app: {
+    name: "Medora AI",
+    tagline: "Understand your health records, on your device.",
+  },
+  nav: {
+    home: "Home",
+    records: "Records",
+    chat: "Ask",
+    documents: "Documents",
+    medications: "Medications",
+    appointments: "Appointments",
+    settings: "Settings",
+    doctor: "Doctor",
+    patient: "Patient",
+    profile: "Profile",
+  },
+  onboarding: {
+    welcome: "Welcome to Medora AI",
+    title: "Your records, explained privately",
+    subtitle:
+      "Import reports, confirm the values, and get plain-language explanations on this device. No account is required.",
+    chooseRole: "How will you use Medora AI?",
+    patient: "I am a patient",
+    doctor: "I am a clinician",
+    guest: "Continue as guest",
+    continue: "Continue",
+    getStarted: "Get started",
+    localOnlyTitle: "Local by default",
+    localOnlyBody:
+      "Your records stay in an encrypted vault on this device. Nothing is uploaded unless you explicitly turn on connected features.",
+    modelTitle: "On-device model",
+    modelBody:
+      "Explanations run on this device after you download the model. If the model is unavailable, Medora AI says so instead of guessing.",
+    skip: "Skip for now",
+    disclaimerTitle: "Important",
+  },
+  patient: {
+    title: "My health",
+    myRecords: "My records",
+    addDocument: "Add document",
+    scanDocument: "Scan document",
+    uploadDocument: "Upload document",
+    explainReport: "Explain this report",
+    askQuestion: "Ask a question",
+    visitQuestions: "Questions for my visit",
+    medications: "Medications",
+    timeline: "Timeline",
+    noRecords: "No records yet",
+    noRecordsBody:
+      "Add a lab report or medical letter to see it explained here. Demo data is clearly labeled synthetic.",
+    confirmValues: "Confirm extracted values",
+    confirmValuesBody:
+      "Check every value against the original document. Nothing is explained until you confirm it.",
+    unconfirmed: "Unconfirmed",
+    confirmed: "Confirmed",
+    rejected: "Rejected",
+    trend: "Trend",
+    belowRange: "Below reference range",
+    withinRange: "Within reference range",
+    aboveRange: "Above reference range",
+    unknownRange: "No reference range",
+  },
+  doctor: {
+    title: "Clinician workspace",
+    workspace: "Workspace",
+    patients: "Patients",
+    notes: "Notes",
+    soapDraft: "SOAP draft",
+    summary: "Visit summary",
+    verification: "Professional verification",
+    verificationPending: "Verification pending",
+    verificationRequired:
+      "Clinician features require verified professional status for your jurisdiction.",
+    approve: "Approve",
+    export: "Export",
+    draftWarning:
+      "AI drafts require clinician review and approval before export as an official record.",
+  },
+  shared: {
+    save: "Save",
+    cancel: "Cancel",
+    delete: "Delete",
+    edit: "Edit",
+    retry: "Retry",
+    back: "Back",
+    next: "Next",
+    done: "Done",
+    search: "Search",
+    loading: "Loading…",
+    offline: "Offline — local features still work",
+    online: "Online",
+    settings: "Settings",
+    language: "Language",
+    theme: "Theme",
+    lock: "Lock",
+    unlock: "Unlock",
+    signIn: "Sign in",
+    signOut: "Sign out",
+    guestMode: "Guest mode — no account connected",
+    demoMode: "Demo mode",
+    syntheticData: "Synthetic demo data — not a real patient",
+    source: "Source",
+    sources: "Sources",
+    limitations: "Limitations",
+    reviewRequired: "Review required",
+    notAvailable: "Not available on this device",
+    arabicComingSoon:
+      "Arabic is included but disabled until clinical language evaluation passes.",
+  },
+  safety: {
+    disclaimer:
+      "Medora AI explains information and helps you prepare. It does not diagnose, prescribe, or replace a qualified clinician. If you may be having an emergency, contact emergency services.",
+    emergency: "If this may be an emergency, contact emergency services now.",
+    redFlagTitle: "Please seek urgent care",
+    abstention:
+      "I could not produce a verified answer from the available sources.",
+    unsafeRequest:
+      "I cannot diagnose, prescribe, or change doses. Please discuss this with a qualified clinician.",
+    confirmBeforeExplain:
+      "Confirm the extracted values first — explanations use confirmed values only.",
+  },
+  engine: {
+    unsupported: "This device is not supported for on-device explanations.",
+    absent: "Model not downloaded yet.",
+    downloading: "Downloading model…",
+    verifying: "Verifying model integrity…",
+    ready: "Model ready on this device.",
+    loading: "Loading model…",
+    running: "Generating on this device…",
+    suspended: "Model paused.",
+    error: "The on-device model hit an error.",
+    downloadModel: "Download model",
+    modelUnavailable: "Model unavailable",
+    engineUnavailable:
+      "On-device explanations are unavailable right now. Your records are still safe on this device, and no cloud fallback was used.",
+  },
+  errors: {
+    generic: "Something went wrong. Please try again.",
+    offline:
+      "You appear to be offline, or no server is configured. Local features still work.",
+    unauthorized: "Sign-in is required, or your session has expired.",
+    server: "The server returned an error. Please try again later.",
+    validation: "Some information was invalid. Please check and try again.",
+    permissionDenied: "Permission denied. You can change this in system settings.",
+    importFailed: "That file could not be imported.",
+    unknown: "Unknown error.",
+  },
+};
+
+export type Resources = typeof en;
+export default en;

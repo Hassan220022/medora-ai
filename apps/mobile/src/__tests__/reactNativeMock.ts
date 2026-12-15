@@ -1,0 +1,22 @@
+/** Minimal react-native mock for pure-logic unit tests (no device claims). */
+export const Platform = { OS: "ios", select: (spec: Record<string, unknown>) => spec.ios ?? spec.default };
+export const I18nManager = { isRTL: false, allowRTL: jest.fn(), forceRTL: jest.fn() };
+export const NativeModules: Record<string, unknown> = {};
+export const AppState = { currentState: "active", addEventListener: jest.fn(() => ({ remove: jest.fn() })) };
+export const Dimensions = { get: jest.fn(() => ({ width: 390, height: 844, scale: 2, fontScale: 1 })) };
+export const StyleSheet = { create: <T,>(styles: T): T => styles, hairlineWidth: 1 };
+export const View = "View";
+export const Text = "Text";
+export const ScrollView = "ScrollView";
+export const Pressable = "Pressable";
+export const TextInput = "TextInput";
+export const ActivityIndicator = "ActivityIndicator";
+export const Image = "Image";
+export const Modal = "Modal";
+export const FlatList = "FlatList";
+export const Switch = "Switch";
+export const Linking = { openURL: jest.fn(async () => undefined), canOpenURL: jest.fn(async () => true) };
+export const Share = { share: jest.fn(async () => ({ action: "sharedAction" })) };
+export const Alert = { alert: jest.fn() };
+export const useColorScheme = jest.fn(() => "light");
+export const useWindowDimensions = jest.fn(() => ({ width: 390, height: 844, scale: 2, fontScale: 1 }));
