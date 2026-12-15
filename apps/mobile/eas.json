@@ -51,6 +51,20 @@
       },
       "credentialsSource": "remote",
       "environment": "development"
+    },
+    "standalone": {
+      "android": {
+        "buildType": "apk"
+      },
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "development"
+      },
+      "ios": {
+        "simulator": false
+      },
+      "credentialsSource": "remote",
+      "environment": "development"
     }
   },
   "cli": {
