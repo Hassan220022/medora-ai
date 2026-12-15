@@ -2,7 +2,7 @@ package win.medora.documentprocessing
 
 import android.content.Context
 import android.graphics.BitmapFactory
-import expo.modules.core.errors.CodedException
+import expo.modules.kotlin.exception.CodedException
 import java.io.File
 
 /** Caps mirrored from `src/validation.ts` DOCUMENT_CAPS, enforced natively. */
