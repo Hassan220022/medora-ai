@@ -7,14 +7,18 @@ plugins {
 group = 'ai.medora'
 version = '0.1.0'
 
+def safeExtGet(prop, fallback) {
+  rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
 android {
   namespace 'ai.medora.modeldownload'
   compileSdk safeExtGet('compileSdkVersion', 35)
 
   defaultConfig {
     // PRD baseline Android 13+; also the first release with JCA Ed25519.
-    minSdkVersion safeExtGet('minSdkVersion', 33)
-    targetSdkVersion safeExtGet('targetSdkVersion', 35)
+    minSdk safeExtGet('minSdkVersion', 33)
+    targetSdk safeExtGet('targetSdkVersion', 35)
   }
 
   compileOptions {
