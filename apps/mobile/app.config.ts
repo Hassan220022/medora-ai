@@ -135,13 +135,25 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       { photosPermission: PHOTOS_PERMISSION, cameraPermission: CAMERA_PERMISSION },
     ],
     "expo-document-picker",
-    "expo-notifications",
+    // Local notifications only (offline-first, no push server): omits
+      // aps-environment, which the dev provisioning profile lacks.
+      ["expo-notifications", { enableRemoteNotifications: false }],
     "expo-localization",
     "expo-font",
     ["expo-splash-screen", { image: "./assets/splash.png", backgroundColor: "#FAFAF7" }],
     // Team B native requirements: backup exclusion, Data Protection,
     // LiteRT-LM SPM linkage, SQLCipher assertion (throws if unencrypted).
-    "./plugins/withMedoraNative",
+    // dataProtection "none" until App ID has Data Protection capability
+      // + regenerated profile; MEDORA_IOS_DATA_PROTECTION=1 re-enables.
+      [
+        "./plugins/withMedoraNative",
+        {
+          dataProtection:
+            process.env.MEDORA_IOS_DATA_PROTECTION === "1"
+              ? "completeUntilFirstUserAuthentication"
+              : "none",
+        },
+      ],
   ],
   extra: {
     appVariant: variant,
