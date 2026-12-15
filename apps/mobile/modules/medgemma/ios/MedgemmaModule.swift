@@ -11,11 +11,19 @@ import UIKit
 /// and thrown-error propagation (the JS bridge recovers the contract error
 /// code from the `"<code>: <message>"` description prefix if Expo does not
 /// preserve a structured code).
-public final class MedgemmaModule: Module {
+// @unchecked Sendable: mutable state below is stateLock-guarded; the
+// @Sendable AsyncFunction closures capture self (error in Swift 6 mode).
+public final class MedgemmaModule: Module, @unchecked Sendable {
+  // AsyncFunction closures are @Sendable and run concurrently in SDK 58, so
+  // lazy actor creation / observer registration must be lock-guarded or two
+  // concurrent calls can create two engines.
+  private let stateLock = NSLock()
   private var actor: EngineActor?
   private var observers: [NSObjectProtocol] = []
 
   private func engineActor() -> EngineActor {
+    stateLock.lock()
+    defer { stateLock.unlock() }
     if let actor { return actor }
     let created = EngineActor { [weak self] event in
       self?.sendEvent(event.name, event.payload)
@@ -104,14 +112,18 @@ public final class MedgemmaModule: Module {
     }
 
     OnDestroy {
-      for observer in self.observers {
+      self.stateLock.lock()
+      let observers = self.observers
+      let actor = self.actor
+      self.observers.removeAll()
+      self.actor = nil
+      self.stateLock.unlock()
+      for observer in observers {
         NotificationCenter.default.removeObserver(observer)
       }
-      self.observers.removeAll()
-      if let actor = self.actor {
+      if let actor {
         Task { await actor.unload() }
       }
-      self.actor = nil
     }
   }
 }
