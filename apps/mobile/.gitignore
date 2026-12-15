@@ -1,0 +1,37 @@
+# Dependencies / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Generated native projects (CNG — regenerate with `npx expo prebuild`).
+# Hand-written native code lives in modules/ and plugins/, never here.
+/ios
+/android
+
+# Env + secrets — never commit keys, certs, or service-account files
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+*-service-account*.json
+
+# Local data / model weights / records — never in Git (AGENTS.md)
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.gguf
+*.task
+*.litertlm
+
+# Misc
+.DS_Store
+*.log
+coverage/
