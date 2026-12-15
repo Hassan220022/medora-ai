@@ -1,1 +1,69 @@
-{"build":{"development":{"android":{"buildType":"apk"},"channel":"development","developmentClient":true,"distribution":"internal","env":{"APP_VARIANT":"development"},"ios":{"simulator":false}},"preview":{"android":{"buildType":"apk"},"channel":"preview","distribution":"internal","env":{"APP_VARIANT":"preview"},"ios":{"simulator":false}},"production":{"android":{"buildType":"app-bundle"},"autoIncrement":true,"channel":"production","env":{"APP_VARIANT":"production"}}},"cli":{"appVersionSource":"local","version":">= 16.0.0"},"submit":{"production":{"android":{"serviceAccountKeyPath":"REPLACE_WITH_PATH_OUTSIDE_GIT","track":"internal"},"ios":{"appleId":"REPLACE_WITH_APPLE_ID","appleTeamId":"REPLACE_WITH_APPLE_TEAM_ID","ascAppId":"REPLACE_WITH_APP_STORE_CONNECT_APP_ID"}}}}
+{
+  "build": {
+    "development": {
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "development",
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "development"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "preview": {
+      "android": {
+        "buildType": "apk"
+      },
+      "channel": "preview",
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "preview"
+      },
+      "ios": {
+        "simulator": false
+      }
+    },
+    "production": {
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "autoIncrement": true,
+      "channel": "production",
+      "env": {
+        "APP_VARIANT": "production"
+      }
+    },
+    "development-simulator": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development",
+      "env": {
+        "APP_VARIANT": "development"
+      },
+      "ios": {
+        "simulator": true
+      }
+    }
+  },
+  "cli": {
+    "appVersionSource": "local",
+    "version": ">= 16.0.0"
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "serviceAccountKeyPath": "REPLACE_WITH_PATH_OUTSIDE_GIT",
+        "track": "internal"
+      },
+      "ios": {
+        "appleId": "REPLACE_WITH_APPLE_ID",
+        "appleTeamId": "REPLACE_WITH_APPLE_TEAM_ID",
+        "ascAppId": "REPLACE_WITH_APP_STORE_CONNECT_APP_ID"
+      }
+    }
+  }
+}
