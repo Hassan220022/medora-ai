@@ -1,0 +1,256 @@
+# Medora AI release — PRD_v2.md section 8 (release engineering, gates,
+# staged rollout). Manual/tag driven; nothing here auto-submits to a store.
+#
+# Required configuration (names only; values live outside Git):
+#   - GitHub Environment "production" with required reviewers. The gates and
+#     submit jobs run in it, so a human approves before either proceeds.
+#   - Repository/environment secret EXPO_TOKEN (only needed when submit=true).
+#   - Store credentials stay in EAS / the approved secret manager, never here.
+#
+# Signed artifacts: EAS produces the signed iOS/Android binaries with
+# credentials held by EAS; this workflow records hashes and the SBOM, and
+# never handles signing keys or certificates directly. Model weights are
+# never in Git — only the signed manifest's hash is recorded below.
+name: Release
+
+"on":
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.1.0); must match the tag when tagging"
+        required: true
+        type: string
+      submit:
+        description: "Submit the production build to the stores (requires production environment approval)"
+        required: true
+        type: boolean
+        default: false
+      platform:
+        description: "Platform for build/submit"
+        required: true
+        type: choice
+        default: all
+        options:
+          - ios
+          - android
+          - all
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "10.34.10"
+  # On a tag push there are no inputs; derive defaults. Tag pushes never
+  # submit (submit defaults to false outside workflow_dispatch).
+  RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
+  RELEASE_PLATFORM: ${{ inputs.platform || 'all' }}
+
+jobs:
+  gates:
+    name: Release gates checklist
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Environment protection: configure required reviewers on "production"
+    # in Settings > Environments. Without reviewers this job runs ungated,
+    # so the summary below calls that out as a launch blocker to verify.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          fail=0
+          if [ ! -f pnpm-lock.yaml ]; then
+            echo "::error::pnpm-lock.yaml is missing; releases require reproducible, frozen installs (PRD sections 3 and 8)."
+            fail=1
+          fi
+          if [ ! -f apps/mobile/eas.json ]; then
+            echo "::error::apps/mobile/eas.json is missing; production build profile is required (PRD section 8)."
+            fail=1
+          fi
+          # evaluation/benchmarks/release-gates.md is the human checklist of record (Team E
+          # docs). Warn rather than hard-fail while docs are landing, but a
+          # production release must not proceed without it — the approver of
+          # this environment job is accountable for checking.
+          if [ -f evaluation/benchmarks/release-gates.md ]; then
+            echo "evaluation/benchmarks/release-gates.md present."
+          else
+            echo "::warning::evaluation/benchmarks/release-gates.md not found. The production approver must confirm the PRD section 8 gates manually; add the checklist file before public launch."
+          fi
+          exit "$fail"
+      - name: Publish gates checklist
+        shell: bash
+        run: |
+          {
+            echo "## Release gates — $RELEASE_VERSION"
+            echo ""
+            echo "Checklist of record: \`evaluation/benchmarks/release-gates.md\` (PRD_v2.md section 8). Every box must be evidenced, not assumed:"
+            echo ""
+            echo "- [ ] Clean signed build installs on iOS and Android (physical devices, not simulator-only)"
+            echo "- [ ] Zero known critical safety or privacy defects; clinical owner sign-off recorded"
+            echo "- [ ] Core offline use cases pass in airplane mode after assets installed; no network PHI in local mode"
+            echo "- [ ] Device matrix tested (memory termination, background download, low storage, thermal, RTL, VoiceOver/TalkBack)"
+            echo "- [ ] Model manifest signed; whole-file and chunk SHA-256 verified; HAI-DEF redistribution confirmed"
+            echo "- [ ] SBOM + license inventory reviewed; secret scan clean"
+            echo "- [ ] Privacy labels / Data Safety, permission strings, demo accounts and review notes ready"
+            echo "- [ ] Rollback + incident owners named; staged rollout percentages agreed"
+            echo "- [ ] GitHub Environment \`production\` has required reviewers configured (verify in Settings > Environments)"
+            echo ""
+            echo "Pushed != deployed != verified. Simulator/web checks never prove real-device model performance."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  build-artifacts:
+    name: Build artifacts, SBOM, model manifest hash
+    needs: gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install (frozen) and build workspace
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm run typecheck
+          pnpm run test
+          pnpm run build
+      - name: Generate SBOM (CycloneDX)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: false
+      # Record hashes of the signed model manifest(s) only. Weights live in
+      # the private R2 bucket (infra/cloudflare/README.md), never in Git, so
+      # there is nothing weight-like to hash here.
+      - name: Record model manifest hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "release_version: $RELEASE_VERSION"
+            echo "git_sha: $GITHUB_SHA"
+            echo "git_ref: $GITHUB_REF"
+          } > release-manifest.txt
+          found=0
+          while IFS= read -r -d '' manifest; do
+            found=1
+            sha256sum "$manifest" >> release-manifest.txt
+          done < <(find model-registry -type f \( -name '*manifest*.json' -o -name '*.manifest.json' \) -print0 2>/dev/null | sort -z)
+          if [ "$found" -eq 0 ]; then
+            echo "::warning::No model manifest JSON found under model-registry/; recording git revision only. A release that ships a model must include its signed manifest hash."
+            echo "model_manifest: none found under model-registry/" >> release-manifest.txt
+          fi
+          cat release-manifest.txt
+          {
+            echo "## Release artifacts — $RELEASE_VERSION"
+            echo ""
+            echo '```'
+            cat release-manifest.txt
+            echo '```'
+            echo ""
+            echo "Signed store binaries are produced by EAS with credentials held outside Git; verify the EAS build's signature/fingerprint before submitting."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ env.RELEASE_VERSION }}
+          path: |
+            sbom.cdx.json
+            release-manifest.txt
+          if-no-files-found: error
+          retention-days: 365
+
+  staged-rollout:
+    name: Staged rollout checklist
+    needs: build-artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish staged rollout checklist
+        shell: bash
+        run: |
+          {
+            echo "## Staged rollout — $RELEASE_VERSION"
+            echo ""
+            echo "Store rollout is manual and staged (PRD section 8). Suggested sequence; owners confirm actual percentages:"
+            echo ""
+            echo "1. Internal / TestFlight + Play internal track — team devices, full offline + download smoke test."
+            echo "2. Closed beta (pilot cohort) — crash-free sessions, install success, model download success watched daily."
+            echo "3. Production staged rollout: 1% -> 10% -> 50% -> 100%, pausing on any critical safety/privacy signal."
+            echo "4. Halt/rollback triggers: critical safety or privacy defect, crash spike, model hash/download failures, fabricated-output reports."
+            echo "5. Model updates ship as a separate signed release with compatibility + safety tests; rollback only to a still-approved revision."
+            echo "6. OTA updates only for compatible, reviewed JS/assets gated by runtime version — never to bypass store review or clinical validation."
+            echo ""
+            echo "Observability must stay privacy-safe: no prompt/report payloads in crash or analytics services."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  submit:
+    name: EAS submit (manual, approved)
+    needs: [gates, build-artifacts]
+    # Only an explicit workflow_dispatch with submit=true reaches this job,
+    # and the production environment approval still gates it. Tag pushes and
+    # default dispatches never submit.
+    if: github.event_name == 'workflow_dispatch' && inputs.submit == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Require EXPO_TOKEN
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPO_TOKEN:-}" ]; then
+            echo "::error::EXPO_TOKEN secret is not set (repository or production environment). Add it in GitHub settings; never commit tokens to Git."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install workspace dependencies (frozen)
+        run: pnpm install --frozen-lockfile
+      - name: Set up EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      # Builds the production profile and submits that build. If the team
+      # prefers submitting a previously reviewed build ID, replace
+      # --latest with the explicit build ID from the approved EAS build and
+      # record it in evaluation/benchmarks/release-gates.md before approving this job.
+      - name: EAS build + submit (production profile)
+        working-directory: apps/mobile
+        shell: bash
+        env:
+          PLATFORM: ${{ env.RELEASE_PLATFORM }}
+        run: |
+          set -euo pipefail
+          eas build --platform "$PLATFORM" --profile production --non-interactive --wait
+          eas submit --platform "$PLATFORM" --profile production --non-interactive --latest
+          {
+            echo "## Submitted — $RELEASE_VERSION"
+            echo ""
+            echo "Production build submitted for platform \`$PLATFORM\` after environment approval. Begin the staged rollout checklist; store review is still pending and is not a clinical clearance."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,355 @@
+# Medora AI CI — PRD_v2.md sections 7-8.
+# Least privilege: read-only token for every job unless a job says otherwise.
+# No secrets are referenced here except the implicit GITHUB_TOKEN (gitleaks).
+name: CI
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PR runs; never cancel a run on main mid-flight.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  NODE_VERSION: "22" # engines: node >=22.13.0 (root package.json)
+  PNPM_VERSION: "10.34.10" # packageManager in root package.json
+  PYTHON_VERSION: "3.12" # PRD section 3: Python 3.12+ for apps/api
+
+jobs:
+  ts:
+    name: TypeScript (typecheck / lint / test / build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          # No `cache: pnpm`: setup-node's pnpm cache requires pnpm-lock.yaml,
+          # which may not exist yet during bootstrap. Re-enable once the
+          # lockfile is committed.
+      - name: Install workspace dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f pnpm-lock.yaml ]; then
+            echo "pnpm-lock.yaml present: frozen install."
+            pnpm install --frozen-lockfile
+          else
+            echo "::warning::pnpm-lock.yaml is missing. Falling back to --no-frozen-lockfile for bootstrap only; commit the generated lockfile so CI becomes reproducible (PRD section 3: one lockfile)."
+            pnpm install --no-frozen-lockfile
+          fi
+      # Root scripts are recursive with --if-present (see root package.json),
+      # so packages without a given script are skipped, not failed.
+      - name: Typecheck
+        run: pnpm run typecheck
+      - name: Lint
+        run: pnpm run lint
+      - name: Test
+        run: pnpm run test
+      - name: Build
+        run: pnpm run build
+      # infra/cloudflare is outside the pnpm workspace (apps/*, packages/*)
+      # and has zero runtime dependencies, so its tests run directly on
+      # Node's built-in test runner with type stripping (Node >= 22.18).
+      - name: Cloudflare Worker unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if compgen -G "infra/cloudflare/tests/*.test.ts" > /dev/null; then
+            node --experimental-strip-types --test infra/cloudflare/tests/*.test.ts
+          else
+            echo "No infra/cloudflare tests present; skipping."
+          fi
+
+  python-api:
+    name: Python API (ruff / mypy / pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Note if API is not bootstrapped yet
+        if: hashFiles('apps/api/pyproject.toml') == ''
+        run: echo "::notice::apps/api/pyproject.toml not present yet; python-api checks are skipped until Team C lands the API."
+      - uses: actions/setup-python@v5
+        if: hashFiles('apps/api/pyproject.toml') != ''
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install uv
+        if: hashFiles('apps/api/pyproject.toml') != ''
+        run: python -m pip install --upgrade pip uv
+      - name: Sync API environment
+        if: hashFiles('apps/api/pyproject.toml') != ''
+        working-directory: apps/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f uv.lock ]; then
+            uv sync --locked --all-extras --dev
+          else
+            echo "::warning::apps/api/uv.lock is missing; syncing unlocked for bootstrap only. Commit uv.lock for reproducible CI."
+            uv sync --all-extras --dev
+          fi
+      # ruff, mypy and pytest must be declared as dev dependencies in
+      # apps/api/pyproject.toml (PRD section 3 backend tooling). If they are
+      # missing these steps fail loudly rather than silently skipping.
+      - name: Ruff
+        if: hashFiles('apps/api/pyproject.toml') != ''
+        working-directory: apps/api
+        run: uv run ruff check .
+      - name: Mypy
+        if: hashFiles('apps/api/pyproject.toml') != ''
+        working-directory: apps/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d app ]; then
+            uv run mypy app
+          else
+            uv run mypy .
+          fi
+      - name: Pytest
+        if: hashFiles('apps/api/pyproject.toml') != ''
+        working-directory: apps/api
+        run: uv run pytest -q
+
+  evaluation:
+    name: Clinical evaluation harness
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Note if evaluation harness is not present yet
+        if: hashFiles('evaluation/clinical-tests/run_eval.py') == ''
+        run: echo "::notice::evaluation/clinical-tests/run_eval.py not present yet; evaluation checks are skipped until it lands."
+      # Synthetic fixtures only (AGENTS.md). The harness must never require
+      # real patient data, model weights, or network access in CI.
+      - name: Run clinical evaluation
+        if: hashFiles('evaluation/clinical-tests/run_eval.py') != ''
+        run: python3 evaluation/clinical-tests/run_eval.py
+      - name: Evaluation unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          if compgen -G "evaluation/**/test_*.py" > /dev/null || compgen -G "evaluation/**/*_test.py" > /dev/null; then
+            python3 -m unittest discover -s evaluation -p "test_*.py" -v
+          else
+            echo "No evaluation unit tests present; skipping."
+          fi
+
+  security:
+    name: Security (secret scan / audit / licenses)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks-action lists PR commits
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so gitleaks can scan past commits
+      # Real gate: a detected secret fails the job. No PHI, keys, certs or
+      # weights in Git (AGENTS.md / PRD section 7).
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install workspace dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            echo "::warning::pnpm-lock.yaml is missing; audit/license inventory will be partial until the lockfile is committed."
+            pnpm install --no-frozen-lockfile
+          fi
+      # Advisory for now: transitive advisories in a fast-moving Expo tree
+      # would otherwise block every PR. Review the output, fix or explicitly
+      # accept each high/critical finding, then flip continue-on-error off
+      # before the first production release (PRD section 8 release gates).
+      - name: Dependency audit (advisory)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm audit --audit-level=high
+          else
+            echo "No pnpm-lock.yaml; pnpm audit needs a lockfile. Skipping."
+          fi
+      - name: License inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          if pnpm licenses list --json > licenses.json 2>/dev/null && [ -s licenses.json ]; then
+            echo "License inventory written by pnpm licenses list."
+          else
+            echo "::warning::pnpm licenses list unavailable; generating a declared-dependency inventory instead. License fields are 'unknown' and must be verified before release (PRD section 8: confirm third-party licenses)."
+            node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const roots = ["apps", "packages", "infra/cloudflare"];
+          const inventory = [];
+          const visit = (dir) => {
+            const manifest = path.join(dir, "package.json");
+            if (fs.existsSync(manifest)) {
+              const pkg = JSON.parse(fs.readFileSync(manifest, "utf8"));
+              for (const section of ["dependencies", "devDependencies"]) {
+                for (const [name, range] of Object.entries(pkg[section] ?? {})) {
+                  inventory.push({ workspace: pkg.name ?? dir, section, name, range, license: "unknown" });
+                }
+              }
+            }
+          };
+          visit(".");
+          for (const root of roots) {
+            if (!fs.existsSync(root)) continue;
+            if (root === "infra/cloudflare") { visit(root); continue; }
+            for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+              if (entry.isDirectory()) visit(path.join(root, entry.name));
+            }
+          }
+          fs.writeFileSync("licenses.json", JSON.stringify({ generatedBy: "ci fallback (declared dependencies only)", packages: inventory }, null, 2) + "\n");
+          NODE
+          fi
+          ls -l licenses.json
+      - name: Upload license inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: license-inventory
+          path: licenses.json
+          if-no-files-found: error
+          retention-days: 90
+
+  sbom:
+    name: SBOM (CycloneDX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Syft via Anchore's action; scans the repo filesystem (lockfiles,
+      # package manifests). Model weights are never in Git, so the model
+      # manifest hash is recorded separately at release time (release.yml).
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+          upload-artifact: false # uploaded explicitly below with retention
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 90
+
+  migration-test:
+    name: API migration test (PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: medora_ci
+          POSTGRES_PASSWORD: medora_ci_only # throwaway CI service credential, not a real secret
+          POSTGRES_DB: medora_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U medora_ci -d medora_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Both spellings are provided until Team C fixes the canonical env var
+      # name in apps/api. Synthetic CI database only; never point this at a
+      # Neon/production database (PRD section 6: synthetic data in non-prod).
+      DATABASE_URL: postgresql+psycopg://medora_ci:medora_ci_only@localhost:5432/medora_ci
+      MEDORA_DATABASE_URL: postgresql+psycopg://medora_ci:medora_ci_only@localhost:5432/medora_ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Note if migrations are not present yet
+        if: hashFiles('apps/api/migrations/**') == '' || hashFiles('apps/api/pyproject.toml') == ''
+        run: echo "::notice::apps/api migrations (or pyproject.toml) not present yet; migration test is skipped until Team C lands them."
+      - uses: actions/setup-python@v5
+        if: hashFiles('apps/api/migrations/**') != '' && hashFiles('apps/api/pyproject.toml') != ''
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install uv
+        if: hashFiles('apps/api/migrations/**') != '' && hashFiles('apps/api/pyproject.toml') != ''
+        run: python -m pip install --upgrade pip uv
+      - name: Alembic upgrade to head (fresh database)
+        if: hashFiles('apps/api/migrations/**') != '' && hashFiles('apps/api/pyproject.toml') != ''
+        working-directory: apps/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f uv.lock ]; then
+            uv sync --locked --all-extras --dev
+          else
+            uv sync --all-extras --dev
+          fi
+          # Alembic config location is Team C's choice; support the common
+          # layouts without guessing beyond them.
+          if [ -f alembic.ini ]; then
+            uv run alembic upgrade head
+            uv run alembic current
+          elif [ -f migrations/alembic.ini ]; then
+            uv run alembic -c migrations/alembic.ini upgrade head
+            uv run alembic -c migrations/alembic.ini current
+          else
+            echo "::error::apps/api/migrations exists but no alembic.ini found at apps/api/alembic.ini or apps/api/migrations/alembic.ini. Add one or update ci.yml."
+            exit 1
+          fi
+
+  yaml-lint:
+    name: Workflow YAML parses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Parse every .github YAML file
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --quiet pyyaml
+          python <<'PY'
+          import glob
+          import sys
+
+          import yaml
+
+          files = sorted(glob.glob(".github/**/*.yml", recursive=True) + glob.glob(".github/**/*.yaml", recursive=True))
+          if not files:
+              print("No .github YAML files found.")
+              sys.exit(1)
+          for path in files:
+              with open(path, encoding="utf-8") as handle:
+                  yaml.safe_load(handle)
+              print(f"OK {path}")
+          PY

@@ -1,0 +1,123 @@
+# Manual EAS builds only (PRD_v2.md section 8).
+# This workflow NEVER submits to a store. Submission lives in release.yml
+# behind an explicit submit=true input plus production environment approval.
+# Required repository secret (name only; value lives in GitHub settings):
+#   EXPO_TOKEN — Expo access token for the Medora EAS project.
+name: EAS Build (manual)
+
+"on":
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "EAS build profile (apps/mobile/eas.json)"
+        required: true
+        type: choice
+        default: preview
+        options:
+          - development
+          - preview
+          - production
+      platform:
+        description: "Platform to build"
+        required: true
+        type: choice
+        default: all
+        options:
+          - ios
+          - android
+          - all
+      wait:
+        description: "Wait for the build to finish (false = queue and return)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-build-${{ inputs.profile }}-${{ inputs.platform }}
+  cancel-in-progress: false # never cancel a queued store-candidate build
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "10.34.10"
+
+jobs:
+  build:
+    name: EAS build (${{ inputs.profile }} / ${{ inputs.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Require EXPO_TOKEN
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPO_TOKEN:-}" ]; then
+            echo "::error::EXPO_TOKEN repository secret is not set. Create an Expo access token for the Medora project and add it under Settings > Secrets and variables > Actions as EXPO_TOKEN. Never commit tokens to Git."
+            exit 1
+          fi
+          echo "EXPO_TOKEN is present (value not printed)."
+      - uses: actions/checkout@v4
+      - name: Require Expo app configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          for f in apps/mobile/eas.json apps/mobile/package.json; do
+            if [ ! -f "$f" ]; then
+              echo "::error::$f is missing. EAS builds require the mobile app (Team A) with eas.json build profiles development/preview/production (PRD section 8)."
+              missing=1
+            fi
+          done
+          exit "$missing"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install workspace dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            echo "::warning::pnpm-lock.yaml is missing; installing unlocked for bootstrap only. Commit the lockfile before any production-profile build."
+            if [ "${{ inputs.profile }}" = "production" ]; then
+              echo "::error::Refusing a production-profile build without a committed pnpm-lock.yaml (reproducible builds, PRD section 8)."
+              exit 1
+            fi
+            pnpm install --no-frozen-lockfile
+          fi
+      - name: Set up EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Queue EAS build (no submit)
+        working-directory: apps/mobile
+        shell: bash
+        env:
+          PROFILE: ${{ inputs.profile }}
+          PLATFORM: ${{ inputs.platform }}
+          WAIT: ${{ inputs.wait }}
+        run: |
+          set -euo pipefail
+          args=(build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive)
+          if [ "$WAIT" != "true" ]; then
+            args+=(--no-wait)
+          fi
+          echo "Running: eas ${args[*]}"
+          eas "${args[@]}"
+          {
+            echo "## EAS build queued"
+            echo ""
+            echo "- Profile: \`$PROFILE\`"
+            echo "- Platform: \`$PLATFORM\`"
+            echo "- Commit: \`$GITHUB_SHA\`"
+            echo "- Submission: **not performed by this workflow.** Use release.yml with submit=true and production approval after review (PRD section 8)."
+          } >> "$GITHUB_STEP_SUMMARY"
