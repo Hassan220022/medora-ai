@@ -18,7 +18,8 @@
  * - Android backup / data-extraction rules excluding model files, vault
  *   files, databases and shared preferences (keys) from cloud backup and
  *   device transfer; allowBackup=false.
- * - Android Gradle: google() Maven repo + exact litertlm-android pin.
+ * - Android Gradle: google() Maven repo (the exact litertlm-android pin
+ *   lives only in modules/medgemma/android/build.gradle — see below).
  * - SQLCipher assertion: expo-sqlite must be configured useSQLCipher:true.
  */
 "use strict";
@@ -159,15 +160,22 @@ function ensureGoogleMaven(gradle) {
   return gradle.slice(0, insertAt) + "\n        google()" + gradle.slice(insertAt);
 }
 
-function ensureLiteRtDependency(gradle) {
-  if (gradle.includes(LITERT_LM_ANDROID_COORDINATE)) return gradle;
-  const line = `    implementation '${LITERT_LM_ANDROID_COORDINATE}'`;
-  const match = /dependencies\s*\{/.exec(gradle);
-  if (!match) {
-    return gradle + "\ndependencies {\n" + line + "\n}\n";
-  }
-  const insertAt = match.index + match[0].length;
-  return gradle.slice(0, insertAt) + "\n" + line + gradle.slice(insertAt);
+/**
+ * Remove any app-level litertlm-android dependency from app/build.gradle.
+ * The pin must live ONLY in modules/medgemma/android/build.gradle, where
+ * -Xskip-metadata-version-check is scoped: litertlm-android 0.20.1 pulls
+ * kotlin-stdlib 2.4.0 (metadata 2.4.0) while the Expo Kotlin compiler is
+ * 2.2.x, so an app-level implementation dependency puts that stdlib on
+ * :app's compile classpath and fails :app:compileDebugKotlin with
+ * "Incompatible classes were found in dependencies" (EAS a9bcb312).
+ * As a library `implementation` dependency of :medgemma it stays off the
+ * app compile classpath and is only packaged at runtime.
+ */
+function stripLiteRtDependency(gradle) {
+  return gradle
+    .split("\n")
+    .filter((line) => !line.includes(LITERT_LM_ANDROID_COORDINATE))
+    .join("\n");
 }
 
 // Deterministic 24-hex-char pbxproj object IDs (idempotent re-runs).
@@ -420,10 +428,12 @@ function withMedoraNative(config, options) {
     },
   ]);
 
-  // --- Android: Gradle google() repo + exact LiteRT-LM pin ---
-  // The module's own build.gradle already pins the same coordinate; adding
-  // it at app level too is harmless (identical exact version) and keeps
-  // the dependency visible if the module is ever consumed differently.
+  // --- Android: Gradle google() repo; NO app-level LiteRT-LM pin ---
+  // The exact pin lives only in modules/medgemma/android/build.gradle
+  // (scoped -Xskip-metadata-version-check there). Adding it at app level
+  // put kotlin-stdlib 2.4.0 on :app's compile classpath and failed
+  // :app:compileDebugKotlin against the 2.2.x compiler (EAS a9bcb312);
+  // strip it defensively in case a template/other plugin adds it.
   if (opts.androidGradleDependency !== false) {
     config = withProjectBuildGradle(config, (modConfig) => {
       if (modConfig.modResults.language === "groovy") {
@@ -433,7 +443,7 @@ function withMedoraNative(config, options) {
     });
     config = withAppBuildGradle(config, (modConfig) => {
       if (modConfig.modResults.language === "groovy") {
-        modConfig.modResults.contents = ensureLiteRtDependency(
+        modConfig.modResults.contents = stripLiteRtDependency(
           modConfig.modResults.contents,
         );
       }
@@ -473,6 +483,6 @@ module.exports.buildBackupRulesXml = buildBackupRulesXml;
 module.exports.buildDataExtractionRulesXml = buildDataExtractionRulesXml;
 module.exports.assertSqlCipher = assertSqlCipher;
 module.exports.ensureGoogleMaven = ensureGoogleMaven;
-module.exports.ensureLiteRtDependency = ensureLiteRtDependency;
+module.exports.stripLiteRtDependency = stripLiteRtDependency;
 module.exports.patchPbxprojForLiteRTLM = patchPbxprojForLiteRTLM;
 module.exports.validateOptions = validateOptions;

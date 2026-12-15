@@ -27,7 +27,7 @@ Expo loads it without a build step). Add it to the app config **after**
 | iOS SPM | Patches `ios/*.xcodeproj/project.pbxproj` with the LiteRTLM remote Swift package, exact `0.20.1`, idempotently (`iosSpmPatch: false` to disable). |
 | Android permissions | `CAMERA`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` (model-download foreground service; the service itself is declared by the sibling download module). |
 | Android backup | `allowBackup=false`, `fullBackupContent=@xml/medora_backup_rules`, `dataExtractionRules=@xml/medora_data_extraction_rules`; generated XML excludes `file/models/`, `file/vault/`, `file/medora/`, all databases, all shared preferences (wrapped keys), and external storage from cloud backup **and** device transfer. |
-| Android Gradle | Ensures `google()` Maven repo and the exact `com.google.ai.edge.litertlm:litertlm-android:0.20.1` dependency (also pinned in the module's own `build.gradle`; identical exact version, harmless duplication). |
+| Android Gradle | Ensures `google()` Maven repo and strips any app-level `com.google.ai.edge.litertlm:litertlm-android` dependency: the exact 0.20.1 pin lives only in the medgemma module's `build.gradle` (app-level pin pulled kotlin-stdlib 2.4.0 into `:app` compile and failed `:app:compileDebugKotlin`, EAS a9bcb312). Also sets `android.minSdkVersion=33` via gradle properties (LiteRT-LM library floor; app default 24 fails manifest merger). |
 
 ### Options
 

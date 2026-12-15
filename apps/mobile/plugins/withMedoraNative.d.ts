@@ -5,8 +5,12 @@
  */
 
 export interface WithMedoraNativeOptions {
-  /** iOS Data Protection class. Default: completeUntilFirstUserAuthentication. */
-  dataProtection?: "complete" | "completeUnlessOpen" | "completeUntilFirstUserAuthentication";
+  /**
+   * iOS Data Protection class. Default: completeUntilFirstUserAuthentication.
+   * "none" omits the entitlement (required until the App ID / provisioning
+   * profile carries the Data Protection capability).
+   */
+  dataProtection?: "complete" | "completeUnlessOpen" | "completeUntilFirstUserAuthentication" | "none";
   /** Override any generated Info.plist permission string. */
   infoPlistOverrides?: Record<string, string>;
   /** Patch project.pbxproj with the LiteRTLM SPM package. Default: true. */
@@ -53,7 +57,7 @@ export declare function assertSqlCipher(
   options?: WithMedoraNativeOptions,
 ): boolean;
 export declare function ensureGoogleMaven(gradle: string): string;
-export declare function ensureLiteRtDependency(gradle: string): string;
+export declare function stripLiteRtDependency(gradle: string): string;
 export declare function patchPbxprojForLiteRTLM(
   content: string,
   version?: string,

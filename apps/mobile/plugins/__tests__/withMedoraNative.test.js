@@ -11,7 +11,7 @@ const {
   buildBackupRulesXml,
   buildDataExtractionRulesXml,
   ensureGoogleMaven,
-  ensureLiteRtDependency,
+  stripLiteRtDependency,
   mergeAndroidPermissions,
   mergeInfoPlist,
   patchPbxprojForLiteRTLM,
@@ -82,13 +82,18 @@ describe("gradle helpers", () => {
     expect(ensureGoogleMaven(once)).toBe(once);
   });
 
-  it("ensureLiteRtDependency pins the exact version once", () => {
-    const gradle = "dependencies {\n    implementation 'com.facebook.react:react-android'\n}\n";
-    const once = ensureLiteRtDependency(gradle);
-    expect(once).toContain(
-      "implementation 'com.google.ai.edge.litertlm:litertlm-android:0.20.1'",
-    );
-    expect(ensureLiteRtDependency(once)).toBe(once);
+  it("stripLiteRtDependency keeps litertlm off the app compile classpath", () => {
+    // App-level pin pulled kotlin-stdlib 2.4.0 into :app compile and
+    // failed :app:compileDebugKotlin (EAS a9bcb312); the exact pin lives
+    // only in modules/medgemma/android/build.gradle.
+    const gradle =
+      "dependencies {\n" +
+      "    implementation 'com.facebook.react:react-android'\n" +
+      "    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.20.1'\n}\n";
+    const once = stripLiteRtDependency(gradle);
+    expect(once).not.toContain("litertlm-android");
+    expect(once).toContain("com.facebook.react:react-android");
+    expect(stripLiteRtDependency(once)).toBe(once);
   });
 });
 
