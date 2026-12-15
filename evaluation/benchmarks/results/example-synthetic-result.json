@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "synthetic": true,
+  "example": true,
+  "runId": "example-not-measured",
+  "date": "0000-00-00",
+  "tester": "EXAMPLE",
+  "status": "blocked",
+  "device": {
+    "makeModel": "EXAMPLE DEVICE (fictional)",
+    "platform": "android",
+    "osVersion": "0",
+    "totalRamGB": null,
+    "tier": "certified",
+    "simulator": true
+  },
+  "model": {
+    "modelId": "<id>",
+    "revision": "<revision>",
+    "sha256": "<64 hex>",
+    "runtimeVersion": "<x>",
+    "policyVersion": "1.0.0",
+    "appGitRevision": "<sha>"
+  },
+  "config": {
+    "backend": "cpu|gpu|tpu",
+    "modality": "text|vision-ocr|audio|tool-calling",
+    "contextTokens": 4096,
+    "maxOutputTokens": 1024,
+    "thinkingEnabled": false
+  },
+  "metrics": {
+    "coldLoadSec": null,
+    "coldTtftSec": null,
+    "warmTtftP50Sec": null,
+    "warmTtftP95Sec": null,
+    "tokensPerSecMedian": null,
+    "tokensPerSecP10": null,
+    "peakRssGB": null,
+    "thermalStart": "nominal|fair|serious|critical|unknown",
+    "thermalEnd": "nominal|fair|serious|critical|unknown",
+    "batteryPctConsumed": null,
+    "diskModelGB": null,
+    "diskTempPeakGB": null,
+    "freeStorageBeforeGB": null
+  },
+  "scenarios": {
+    "twentyTurnSession": "pass|fail|not-run",
+    "airplaneModeOfflineCore": "pass|fail|not-run",
+    "interruptedDownloadResume": "pass|fail|not-run",
+    "hashFailureRejected": "pass|fail|not-run",
+    "cancelDownloadAndGeneration": "pass|fail|not-run",
+    "lowStorageRefused": "pass|fail|not-run",
+    "noNetworkPhiLocalMode": "pass|fail|not-run"
+  },
+  "gates": {
+    "warmTtftP95Le5s": null,
+    "tokensPerSecMedianGe10": null,
+    "ocrExactFieldGe98Pct": null
+  },
+  "notes": "EXAMPLE NOT MEASURED. All metrics intentionally null. Never cite as gate evidence.",
+  "label": "EXAMPLE NOT MEASURED - synthetic illustration of the result shape only"
+}
