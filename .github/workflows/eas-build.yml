@@ -98,6 +98,11 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
+      - name: Generate app assets (PNGs are not committed)
+        shell: bash
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 scripts/generate-assets.py
       - name: Queue EAS build (no submit)
         working-directory: apps/mobile
         shell: bash
