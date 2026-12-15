@@ -118,7 +118,18 @@ jobs:
             *) echo "::error::unknown profile $PROFILE"; exit 1 ;;
           esac
           echo "APP_VARIANT=$APP_VARIANT" >> "$GITHUB_ENV"
-          BUNDLE=$(./node_modules/.bin/expo config --json | python3 -c "import json,sys; print(json.load(sys.stdin)['ios']['bundleIdentifier'])")
+          # pnpm hoisted linker puts workspace bins at the repo root in CI,
+          # not under apps/mobile — resolve whichever location exists.
+          if [ -x ./node_modules/.bin/expo ]; then
+            EXPO_BIN=./node_modules/.bin/expo
+          elif [ -x ../../node_modules/.bin/expo ]; then
+            EXPO_BIN=../../node_modules/.bin/expo
+          else
+            echo "::error::expo CLI not found in apps/mobile/node_modules/.bin or repo-root node_modules/.bin after pnpm install"
+            exit 1
+          fi
+          echo "Using expo CLI: $EXPO_BIN"
+          BUNDLE=$("$EXPO_BIN" config --json | python3 -c "import json,sys; print(json.load(sys.stdin)['ios']['bundleIdentifier'])")
           echo "Resolved iOS bundleIdentifier: $BUNDLE (expected $EXPECTED)"
           if [ "$BUNDLE" != "$EXPECTED" ]; then
             echo "::error::Bundle mismatch: $BUNDLE != $EXPECTED — refusing to queue EAS build"
