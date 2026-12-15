@@ -1,6 +1,6 @@
 package win.medora.securevault
 
-import expo.modules.core.errors.CodedException
+import expo.modules.kotlin.exception.CodedException
 import java.io.File
 import java.security.MessageDigest
 
