@@ -5,13 +5,17 @@ apply plugin: 'expo-module-gradle-plugin'
 group = 'win.medora.documentprocessing'
 version = '0.1.0'
 
+def safeExtGet(prop, fallback) {
+  rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
 android {
   namespace 'win.medora.documentprocessing'
-  compileSdkVersion safeExtGet('compileSdkVersion', 35)
+  compileSdk safeExtGet('compileSdkVersion', 35)
 
   defaultConfig {
-    minSdkVersion safeExtGet('minSdkVersion', 33) // Android 13+ floor (PRD §4)
-    targetSdkVersion safeExtGet('targetSdkVersion', 35)
+    minSdk safeExtGet('minSdkVersion', 33) // Android 13+ floor (PRD §4)
+    targetSdk safeExtGet('targetSdkVersion', 35)
     versionCode 1
     versionName '0.1.0'
   }
@@ -25,7 +29,7 @@ android {
     jvmTarget = '17'
   }
 
-  lintOptions {
+  lint {
     abortOnError false
   }
 }
