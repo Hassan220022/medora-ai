@@ -19,6 +19,7 @@ android {
     // PRD baseline Android 13+; also the first release with JCA Ed25519.
     minSdk 33 // Android 13+ floor (PRD §4); not root ext (template is 24)
     targetSdk safeExtGet('targetSdkVersion', 36)
+    consumerProguardFiles 'consumer-rules.pro'
   }
 
   compileOptions {

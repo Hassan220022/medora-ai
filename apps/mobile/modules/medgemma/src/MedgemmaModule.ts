@@ -1,4 +1,4 @@
-import { EventEmitter, requireNativeModule } from "expo-modules-core";
+import { EventEmitter, requireOptionalNativeModule } from "expo-modules-core";
 
 import { EngineError, isEngineErrorCode, mapNativeError } from "./errors";
 import { EngineStateMachine } from "./engineStateMachine";
@@ -94,7 +94,9 @@ export class MedgemmaEngine implements MedicalEngine {
    *   `EventEmitter` bound to the native module.
    */
   constructor(nativeModule?: NativeMedgemmaModule, eventSource?: EventSource) {
-    this.native = nativeModule ?? requireNativeModule<NativeMedgemmaModule>(NATIVE_MODULE_NAME);
+    const resolved = nativeModule ?? requireOptionalNativeModule<NativeMedgemmaModule>(NATIVE_MODULE_NAME);
+    if (!resolved) throw new Error("Medgemma native module unavailable in this build");
+    this.native = resolved;
     const source: EventSource =
       eventSource ??
       (typeof this.native.addListener === "function"
