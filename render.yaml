@@ -1,0 +1,21 @@
+# Medora AI backend on Render (free tier; sleeps when idle).
+# Env values are set in the Render dashboard / synced from Infisical —
+# never committed here. DATABASE_URL is the Neon pooled string.
+services:
+  - type: web
+    name: medora-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: MEDORA_ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: R2_BUCKET_MODELS
+        value: medora-models
+      - key: MODEL_DOWNLOAD_BASE_URL
+        value: https://medora-model-download.hassansherif122202.workers.dev
