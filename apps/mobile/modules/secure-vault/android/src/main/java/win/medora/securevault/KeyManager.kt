@@ -409,7 +409,7 @@ class KeyManager(private val context: Context) {
   }
 
   private fun mapKeyError(e: Exception): Exception = when (e) {
-    is expo.modules.core.errors.CodedException -> e
+    is expo.modules.kotlin.exception.CodedException -> e
     is KeyPermanentlyInvalidatedException ->
       vaultError("enrollment_changed", "Biometric enrollment changed; vault key invalidated.")
     else -> vaultError("io_error", "Vault key operation failed.")
