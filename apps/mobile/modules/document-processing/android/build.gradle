@@ -40,6 +40,8 @@ dependencies {
   // Bundled (on-device, offline) ML Kit text recognition, Latin script.
   // This artifact does NOT support Arabic; see OcrService/README.
   // Pinned exactly; no dynamic versions (PRD §3).
-  implementation 'com.google.mlkit:text-recognition:16.0.1'
+  # Unbundled (Play services) ML Kit: bundled 16.0.1 ships a 16KB-unaligned
+  # libimage_processing_util_jni.so and auto-inits at process start.
+  implementation 'com.google.android.gms:play-services-mlkit-text-recognition:19.0.2'
   implementation 'androidx.exifinterface:exifinterface:1.3.7'
 }
