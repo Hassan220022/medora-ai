@@ -130,3 +130,16 @@ export default function RootLayout() {
     </QueryClientProvider>
   );
 }
+
+/** Expo Router error boundary: a render/native-bridge throw shows a
+ * recoverable screen instead of killing the app on open. */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <View style={{ flex: 1, padding: spacing[300], justifyContent: "center", gap: spacing[200] }}>
+      <Text accessibilityRole="header" style={{ ...textStyles.heading5 }}>Medora hit a startup problem</Text>
+      <Text style={{ ...textStyles.body3 }}>{error?.message ?? "Unknown error"}</Text>
+      <Button label="Try again" onPress={retry} />
+      <Disclaimer compact />
+    </View>
+  );
+}
