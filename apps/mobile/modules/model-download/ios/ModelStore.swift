@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 // MARK: - Wire models (mirror src/types.ts and @medora/contracts)

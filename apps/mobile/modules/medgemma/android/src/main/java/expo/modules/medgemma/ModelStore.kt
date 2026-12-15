@@ -194,7 +194,17 @@ class ModelStore(context: Context) {
         digest.update(buffer, 0, read)
       }
     }
-    return digest.digest().joinToString("") { "%02x".format(it) }
+    // Explicit loop instead of joinToString: this module compiles with
+    // -Xskip-metadata-version-check against the Kotlin 2.4 stdlib from
+    // litertlm-android while the compiler is 2.2.0 (see build.gradle).
+    val hexDigits = "0123456789abcdef"
+    val builder = StringBuilder()
+    for (byte in digest.digest()) {
+      val value = byte.toInt() and 0xff
+      builder.append(hexDigits[value ushr 4])
+      builder.append(hexDigits[value and 0x0f])
+    }
+    return builder.toString()
   }
 
   companion object {

@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Medora AI Dev",
+    "slug": "medora-ai",
+    "owner": "mikawi",
+    "scheme": "medora-dev",
+    "version": "0.1.0",
+    "ios": {
+      "bundleIdentifier": "win.dingly.medora.dev",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "win.dingly.medora.dev"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "add63378-3b91-4b32-aae1-26e54db7a054"
+      }
+    }
+  }
+}

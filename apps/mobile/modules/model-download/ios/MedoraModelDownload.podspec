@@ -10,7 +10,9 @@ Pod::Spec.new do |s|
   s.license        = 'UNLICENSED'
   s.author         = 'Medora AI'
   s.homepage       = 'https://medora.ai'
-  s.platforms      = { :ios => '18.0' }
+  # 16.4 = Expo SDK 58 / app deployment target; a higher pod target
+  # fails CocoaPods resolution. The iOS 18 MedGemma floor is runtime-gated.
+  s.platforms      = { :ios => '16.4' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }
   s.static_framework = true
@@ -19,6 +21,7 @@ Pod::Spec.new do |s|
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
+    'SWIFT_COMPILATION_MODE' => 'wholemodule'
   }
 
   s.source_files = "**/*.{h,m,swift}"

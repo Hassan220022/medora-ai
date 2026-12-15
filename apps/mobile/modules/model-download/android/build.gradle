@@ -13,12 +13,12 @@ def safeExtGet(prop, fallback) {
 
 android {
   namespace 'ai.medora.modeldownload'
-  compileSdk safeExtGet('compileSdkVersion', 35)
+  compileSdk safeExtGet('compileSdkVersion', 36)
 
   defaultConfig {
     // PRD baseline Android 13+; also the first release with JCA Ed25519.
-    minSdk safeExtGet('minSdkVersion', 33)
-    targetSdk safeExtGet('targetSdkVersion', 35)
+    minSdk 33 // Android 13+ floor (PRD §4); not root ext (template is 24)
+    targetSdk safeExtGet('targetSdkVersion', 36)
   }
 
   compileOptions {
@@ -38,5 +38,5 @@ dependencies {
   implementation 'androidx.work:work-runtime-ktx:2.10.0'
   implementation 'androidx.core:core-ktx:1.15.0'
   implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }

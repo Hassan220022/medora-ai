@@ -6,21 +6,23 @@ import Foundation
 // talks only to the protocols below, so if the vendor surface differs from
 // what is written here, the fix is contained to this file.
 //
-// VERIFY AT DEVICE SPIKE (PRD §4 refs [1] MedGemma/LiteRT-LM >= 0.20.1 and
-// [5] LiteRTLM Swift package via SPM; vendor docs: LiteRT-LM Swift guide):
-// - `EngineConfig(modelPath:backend:maxNumTokens:cacheDir:)` throwing init,
-//   `Backend.gpu/.cpu` cases (TPU/NPU is Android/Pixel-only, see below).
+// Vendor surface checked against the LiteRT-LM Swift guide
+// (developers.google.com/edge/litert-lm/swift); still VERIFY AT DEVICE SPIKE
+// against the pinned 0.20.1 package (PRD §4 refs [1] and [5]):
+// - `EngineConfig(modelPath:backend:maxNumTokens:visionBackend:audioBackend:cacheDir:)`
+//   throwing init; `Backend.gpu` is a value but CPU is `Backend.cpu()`
+//   (TPU/NPU is Android/Pixel-only, see below).
 // - `Engine(engineConfig:)`, `engine.initialize() async throws`,
 //   `engine.createConversation(with:)`.
-// - `ConversationConfig(systemMessage:samplerConfig:)` and
-//   `SamplerConfig(topK:topP:temperature:)`.
+// - `ConversationConfig(systemMessage:samplerConfig:thinkingConfig:)`,
+//   throwing `SamplerConfig(topK:topP:temperature:)` (Float params), and
+//   `ThinkingConfig(enableThinking:)`.
 // - `Message(contents:)` with `.text/.imageFile/.audioFile` content cases,
 //   `conversation.sendMessageStream(_:)` returning an async sequence of
 //   message chunks with `toString`, and a `channels` dictionary carrying
 //   the thinking trace under a "thought" key.
-// - Whether the vendor exposes an explicit cancel (e.g. `cancelProcess()`);
-//   until confirmed, cancellation cancels the Swift Task consuming the
-//   stream, which must be proven on-device to stop generation promptly.
+// - `Conversation.cancel() throws` exists in v0.20.1 and is used below;
+//   promptness of the stop still must be proven on-device.
 // No simulator result proves any of this (PRD §4/§8).
 
 /// One streamed chunk. Thinking traces are surfaced separately so the engine
@@ -93,15 +95,22 @@ enum LiteRTLMAdapter {
 
     init(config: AdapterEngineConfig) async throws {
       self.config = config
-      let backend: Backend = config.backend == "gpu" ? .gpu : .cpu
+      let backend: Backend = config.backend == "gpu" ? .gpu : .cpu()
+      // Argument order is the v0.20.1 declaration order:
+      // modelPath, backend, visionBackend, audioBackend, maxNumTokens, cacheDir.
+      // Multimodal executors must be configured explicitly or image/audio
+      // content is rejected at send time (LiteRT-LM Swift guide).
       let engineConfig = try EngineConfig(
         modelPath: config.modelPath,
         backend: backend,
+        visionBackend: .cpu(),
+        audioBackend: .cpu(),
         maxNumTokens: config.contextTokens,
         cacheDir: config.cacheDirectory
       )
       self.engine = Engine(engineConfig: engineConfig)
-      // Model loading happens here, off the UI thread (actor + async init).
+      // Engine is a vendor actor; initialize() is actor-isolated and blocks
+      // its executor while loading, off the UI thread.
       try await engine.initialize()
     }
 
@@ -110,15 +119,18 @@ enum LiteRTLMAdapter {
     {
       let conversationConfig = ConversationConfig(
         systemMessage: Message(systemPrompt),
-        samplerConfig: SamplerConfig(topK: 40, topP: 0.95, temperature: Float(temperature))
+        samplerConfig: try SamplerConfig(
+          topK: 40, topP: 0.95, temperature: Float(temperature)),
+        thinkingConfig: ThinkingConfig(enableThinking: config.thinkingEnabled)
       )
       let conversation = try await engine.createConversation(with: conversationConfig)
       return RealLiteRTLMConversation(conversation: conversation, thinkingEnabled: config.thinkingEnabled)
     }
 
     func close() {
-      // VERIFY AT DEVICE SPIKE: explicit vendor teardown if one exists;
-      // dropping the last reference must release the ~4-5 GB working set.
+      // No explicit vendor teardown in v0.20.1: Engine/Conversation deinit
+      // deletes the native handle, so dropping the last reference (after
+      // sessions are closed) releases the ~4-5 GB working set.
     }
   }
 
@@ -161,7 +173,9 @@ enum LiteRTLMAdapter {
               contents.append(.audioFile(audioPath))
             }
             let message = Message(contents: contents)
-            for try await chunk in conversation.sendMessageStream(message) {
+            for try await chunk in conversation.sendMessageStream(
+              message, maxOutputTokens: request.maxOutputTokens)
+            {
               if Task.isCancelled { break }
               // Thinking trace: separate channel, yielded only so the actor
               // can drop it explicitly. Never forwarded to JS.
@@ -184,10 +198,14 @@ enum LiteRTLMAdapter {
     }
 
     func cancel() {
+      // Vendor cancel stops native generation; cancelling the consuming
+      // Task alone would leave the model running.
+      try? conversation.cancel()
       streamTask?.cancel()
     }
 
     func close() {
+      try? conversation.cancel()
       streamTask?.cancel()
       streamTask = nil
     }

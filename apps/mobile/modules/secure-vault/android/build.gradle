@@ -11,11 +11,11 @@ def safeExtGet(prop, fallback) {
 
 android {
   namespace 'win.medora.securevault'
-  compileSdk safeExtGet('compileSdkVersion', 35)
+  compileSdk safeExtGet('compileSdkVersion', 36)
 
   defaultConfig {
-    minSdk safeExtGet('minSdkVersion', 33) // Android 13+ floor (PRD §4)
-    targetSdk safeExtGet('targetSdkVersion', 35)
+    minSdk 33 // Android 13+ floor (PRD §4); not root ext (template is 24)
+    targetSdk safeExtGet('targetSdkVersion', 36)
     versionCode 1
     versionName '0.1.0'
   }
@@ -36,6 +36,6 @@ android {
 
 dependencies {
   implementation project(':expo-modules-core')
-  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
   implementation 'androidx.biometric:biometric:1.1.0'
 }

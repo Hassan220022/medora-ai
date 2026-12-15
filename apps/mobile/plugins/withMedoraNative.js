@@ -263,13 +263,13 @@ function validateOptions(options) {
   const opts = options || {};
   if (
     opts.dataProtection !== undefined &&
-    !["complete", "completeUnlessOpen", "completeUntilFirstUserAuthentication"].includes(
+    !["complete", "completeUnlessOpen", "completeUntilFirstUserAuthentication", "none"].includes(
       opts.dataProtection,
     )
   ) {
     throw new Error(
       "[withMedoraNative] dataProtection must be complete, " +
-        "completeUnlessOpen or completeUntilFirstUserAuthentication.",
+        "completeUnlessOpen, completeUntilFirstUserAuthentication or none.",
     );
   }
   return opts;
@@ -313,12 +313,19 @@ function withMedoraNative(config, options) {
   // Protection capability on the App ID / provisioning profile; enabling
   // the entitlement without the capability fails signing. Verify in the
   // Apple developer portal before release (see plugins/README.md).
-  const dataProtection =
-    DATA_PROTECTION_VALUES[opts.dataProtection || "completeUntilFirstUserAuthentication"];
-  config = withEntitlementsPlist(config, (modConfig) => {
-    modConfig.modResults["com.apple.developer.default-data-protection"] = dataProtection;
-    return modConfig;
-  });
+  // "none" omits the entitlement entirely: required while the App ID /
+  // provisioning profile lacks the Data Protection capability (EAS build
+  // 4690e024 failed signing for exactly this). The SQLCipher vault stays
+  // encrypted with a Keychain-held key either way; re-enable once the
+  // capability is on the App ID and the profile is regenerated.
+  if (opts.dataProtection !== "none") {
+    const dataProtection =
+      DATA_PROTECTION_VALUES[opts.dataProtection || "completeUntilFirstUserAuthentication"];
+    config = withEntitlementsPlist(config, (modConfig) => {
+      modConfig.modResults["com.apple.developer.default-data-protection"] = dataProtection;
+      return modConfig;
+    });
+  }
 
   // --- iOS: LiteRTLM SPM package into the Xcode project ---
   if (opts.iosSpmPatch !== false) {
@@ -365,6 +372,19 @@ function withMedoraNative(config, options) {
     }
     manifest["uses-permission"] = existing;
 
+    // LiteRT-LM GPU backend needs OpenCL native libs declared
+    // (official LiteRT-LM Android docs); without these GPU init fails.
+    const appNode = manifest.application && manifest.application[0];
+    if (appNode) {
+      const libs = appNode["uses-native-library"] || [];
+      const libNames = new Set(libs.map((e) => e && e.$ && e.$["android:name"]));
+      for (const lib of ["libvndksupport.so", "libOpenCL.so"]) {
+        if (!libNames.has(lib)) {
+          libs.push({ $: { "android:name": lib, "android:required": "false" } });
+        }
+      }
+      appNode["uses-native-library"] = libs;
+    }
     const application =
       manifest.application && manifest.application[0] && manifest.application[0].$;
     if (application) {

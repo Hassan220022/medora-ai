@@ -104,6 +104,26 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 scripts/generate-assets.py
+      - name: Preflight config identity (fail before paying for EAS)
+        working-directory: apps/mobile
+        shell: bash
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          case "$PROFILE" in
+            development|development-simulator) export APP_VARIANT=development; EXPECTED=win.dingly.medora.dev ;;
+            preview) export APP_VARIANT=preview; EXPECTED=win.dingly.medora.preview ;;
+            production) export APP_VARIANT=production; EXPECTED=win.dingly.medora ;;
+            *) echo "::error::unknown profile $PROFILE"; exit 1 ;;
+          esac
+          echo "APP_VARIANT=$APP_VARIANT" >> "$GITHUB_ENV"
+          BUNDLE=$(./node_modules/.bin/expo config --json | python3 -c "import json,sys; print(json.load(sys.stdin)['ios']['bundleIdentifier'])")
+          echo "Resolved iOS bundleIdentifier: $BUNDLE (expected $EXPECTED)"
+          if [ "$BUNDLE" != "$EXPECTED" ]; then
+            echo "::error::Bundle mismatch: $BUNDLE != $EXPECTED — refusing to queue EAS build"
+            exit 1
+          fi
       - name: Queue EAS build (no submit)
         working-directory: apps/mobile
         shell: bash

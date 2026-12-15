@@ -1,6 +1,7 @@
 import CryptoKit
 import ExpoModulesCore
 import Foundation
+import Security
 
 /// MDVAULT1 container constants. Byte layout is specified in `src/format.ts`
 /// and README.md; Swift, Kotlin and TS must stay byte-identical.
@@ -150,7 +151,9 @@ enum VaultFormat {
 /// https://docs.expo.dev/modules/module-api/#error-handling
 /// Messages must never contain paths, vault contents, or PHI.
 func vaultError(_ code: String, _ message: String) -> Exception {
-  Exception(name: code, description: message)
+  // Pass `code:` explicitly: without it ExpoModulesCore derives
+  // ERR_<NAME> from the name, and JS would never see the contract code.
+  Exception(name: code, description: message, code: code)
 }
 
 enum VaultPaths {

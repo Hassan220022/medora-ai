@@ -8,6 +8,7 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.ThinkingConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -26,10 +27,12 @@ import kotlinx.coroutines.flow.flow
 //   `engine.close()` / `conversation.close()`.
 // - `ConversationConfig(systemInstruction, samplerConfig)` and
 //   `SamplerConfig(topK, topP, temperature)` named arguments.
-// - `Contents.of(...)` with `Content.Text/ImageFile/AudioFile`,
+// - `Contents.of(...)` (String / vararg Content / List<Content>) with
+//   `Content.Text/ImageFile/AudioFile`,
 //   `conversation.sendMessageAsync(contents): Flow<Message>`,
-//   `message.contents` text parts and `message.channels["thought"]`
-//   carrying the thinking trace.
+//   `message.contents.contents` text parts (`Message.contents` is a
+//   `Contents`, whose `contents` is the `List<Content>`) and
+//   `message.channels["thought"]` carrying the thinking trace.
 // - `conversation.cancelProcess()` semantics and whether cancelling the
 //   collecting coroutine alone stops generation promptly.
 // No emulator result proves any of this (PRD §4/§8).
@@ -90,6 +93,11 @@ private class RealLiteRtLmEngine(
     val engineConfig = EngineConfig(
       modelPath = config.modelPath,
       backend = backend,
+      // Multimodal encoders need their own backends (official MedGemma 2
+      // Kotlin example: vision on the main backend, audio on CPU for the
+      // PTQ bundle); without them image/audio parts fail at runtime.
+      visionBackend = if (config.backend == "gpu") Backend.GPU() else Backend.CPU(),
+      audioBackend = Backend.CPU(),
       maxNumTokens = config.contextTokens,
       cacheDir = config.cacheDirectory,
     )
@@ -109,6 +117,10 @@ private class RealLiteRtLmEngine(
         topP = 0.95,
         temperature = temperature,
       ),
+      // Without this the configured thinking flag was silently ignored;
+      // thought tokens arrive on the "thought" channel and are dropped
+      // by EngineManager.
+      thinkingConfig = ThinkingConfig(enableThinking = config.thinkingEnabled),
     )
     val conversation = engine.createConversation(conversationConfig)
     return RealLiteRtLmConversation(conversation, config.thinkingEnabled)
@@ -154,9 +166,18 @@ private class RealLiteRtLmConversation(
       if (!thought.isNullOrEmpty()) {
         emit(AdapterChunk.Thought(thought))
       }
-      val text = message.contents
-        .filterIsInstance<Content.Text>()
-        .joinToString(separator = "") { it.text }
+      // Explicit loop, no stdlib collection extensions: this module
+      // compiles with -Xskip-metadata-version-check against the Kotlin
+      // 2.4 stdlib pulled in by litertlm-android (compiler is 2.2.0),
+      // and `message.contents` is a `Contents`, not a List — the parts
+      // live in `message.contents.contents`.
+      val textBuilder = StringBuilder()
+      for (part in message.contents.contents) {
+        if (part is Content.Text) {
+          textBuilder.append(part.text)
+        }
+      }
+      val text = textBuilder.toString()
       if (text.isNotEmpty()) {
         emit(AdapterChunk.Text(text))
       }

@@ -10,12 +10,12 @@ version = '0.1.0'
 
 android {
   namespace 'expo.modules.medgemma'
-  compileSdk rootProject.ext.has('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 35
+  compileSdk rootProject.ext.has('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
 
   defaultConfig {
     // Android 13+ floor (PRD §4); stricter of SDK/runtime/store minimums wins.
     minSdk 33
-    targetSdk rootProject.ext.has('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 35
+    targetSdk rootProject.ext.has('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 36
     consumerProguardFiles 'consumer-rules.pro'
   }
 
@@ -44,5 +44,5 @@ android {
 dependencies {
   implementation project(':expo-modules-core')
   implementation 'com.google.ai.edge.litertlm:litertlm-android:0.20.1'
-  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }

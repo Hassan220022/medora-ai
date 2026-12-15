@@ -12,16 +12,25 @@ final class AudioRecorderService {
   static let shared = AudioRecorderService()
   private let lock = NSLock()
   private var recorder: AVAudioRecorder?
+  private var startInProgress = false
   private var outputURL: URL?
   private var startedAt: Date?
   private var maxDurationMs: Int = DocumentCaps.maxAudioDurationMs
 
   func start(outputURL: URL, maxDurationMs: Int) async throws {
+    // Claim the slot before the permission await, or two concurrent starts
+    // both pass the busy check and race to overwrite `recorder`.
     lock.lock()
-    let busy = recorder != nil
+    let busy = recorder != nil || startInProgress
+    if !busy { startInProgress = true }
     lock.unlock()
     if busy {
       throw documentError("recording_in_progress", "A recording is already in progress.")
+    }
+    defer {
+      lock.lock()
+      startInProgress = false
+      lock.unlock()
     }
     let granted = await requestPermission()
     guard granted else {
@@ -115,7 +124,12 @@ final class AudioRecorderService {
   }
 
   private func requestPermission() async -> Bool {
-    await withCheckedContinuation { continuation in
+    // AVAudioSession.requestRecordPermission is deprecated from iOS 17 in
+    // favour of AVAudioApplication; keep the old path for iOS 16.4 only.
+    if #available(iOS 17.0, *) {
+      return await AVAudioApplication.requestRecordPermission()
+    }
+    return await withCheckedContinuation { continuation in
       AVAudioSession.sharedInstance().requestRecordPermission { granted in
         continuation.resume(returning: granted)
       }

@@ -1,13 +1,25 @@
 import CryptoKit
+import ExpoModulesCore
 import Foundation
 
-/// Typed native error. `description` is `"<code>: <message>"` so the JS
-/// bridge can recover the contract error code even if Expo wraps the error.
+/// Typed native error. Subclasses Expo's `Exception` with an explicit
+/// `code:` so JS receives the exact contract error code (without it
+/// ExpoModulesCore derives ERR_<NAME>); `reason` keeps the
+/// `"<code>: <message>"` prefix the JS mapper also accepts.
 /// Messages never contain PHI, prompt text, or patient identifiers.
-struct EngineNativeError: Error, CustomStringConvertible, Sendable {
-  let code: String
-  let message: String
-  var description: String { "\(code): \(message)" }
+final class EngineNativeError: Exception, @unchecked Sendable {
+  private let storedCode: String
+  private let storedMessage: String
+
+  init(code: String, message: String) {
+    self.storedCode = code
+    self.storedMessage = message
+    super.init(name: code, description: message, code: code)
+  }
+
+  override var code: String { storedCode }
+  override var message: String { storedMessage }
+  override var reason: String { "\(storedCode): \(storedMessage)" }
 }
 
 /// Metadata written next to the model file by the sibling model-download
