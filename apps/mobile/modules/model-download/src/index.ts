@@ -98,9 +98,10 @@ function nativeModule(): NativeModelDownloadModule {
   try {
     // Lazy require so pure-logic consumers (tests, tooling) never load Expo.
     const core = require("expo-modules-core") as {
-      requireNativeModule: (name: string) => NativeModelDownloadModule;
+      requireOptionalNativeModule: (name: string) => NativeModelDownloadModule | null;
     };
-    cachedNative = core.requireNativeModule("MedoraModelDownload");
+    cachedNative = core.requireOptionalNativeModule("MedoraModelDownload");
+    if (!cachedNative) throw new Error("MedoraModelDownload native module unavailable in this build");
     return cachedNative;
   } catch {
     throw new ModelDownloadError(
