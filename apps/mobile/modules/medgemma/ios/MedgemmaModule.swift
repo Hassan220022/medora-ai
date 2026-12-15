@@ -73,11 +73,15 @@ public final class MedgemmaModule: Module, @unchecked Sendable {
     )
 
     AsyncFunction("probe") { () async -> [String: Any] in
-      await self.engineActor().probe().dictionary
+      let result = await self.engineActor().probe()
+      let payload: [String: Any] = result.dictionary
+      return payload
     }
 
     AsyncFunction("install") { (modelId: String) async throws -> [String: Any] in
-      try await self.engineActor().install(modelId: modelId).dictionary
+      let result = try await self.engineActor().install(modelId: modelId)
+      let payload: [String: Any] = result.dictionary
+      return payload
     }
 
     AsyncFunction("load") { (config: [String: Any]) async throws in
@@ -92,7 +96,8 @@ public final class MedgemmaModule: Module, @unchecked Sendable {
       let requestId = try await self.engineActor().generate(
         request: InferenceRequestInput(dictionary: request)
       )
-      return ["requestId": requestId]
+      let payload: [String: Any] = ["requestId": requestId]
+      return payload
     }
 
     AsyncFunction("cancel") { (requestId: String) async in
