@@ -15,6 +15,7 @@ name: EAS Build (manual)
         default: preview
         options:
           - development
+          - standalone
           - development-simulator
           - preview
           - production
@@ -112,7 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$PROFILE" in
-            development|development-simulator) export APP_VARIANT=development; EXPECTED=win.dingly.medora.dev ;;
+            development|development-simulator|standalone) export APP_VARIANT=development; EXPECTED=win.dingly.medora.dev ;;
             preview) export APP_VARIANT=preview; EXPECTED=win.dingly.medora.preview ;;
             production) export APP_VARIANT=production; EXPECTED=win.dingly.medora ;;
             *) echo "::error::unknown profile $PROFILE"; exit 1 ;;
