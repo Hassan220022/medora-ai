@@ -27,7 +27,7 @@ class DocumentProcessingModule : Module() {
         promise.resolve(block())
       } catch (e: Exception) {
         promise.reject(
-          if (e is expo.modules.core.errors.CodedException) e
+          if (e is expo.modules.kotlin.exception.CodedException) e
           else documentError("io_error", "Document processing failed.")
         )
       }
