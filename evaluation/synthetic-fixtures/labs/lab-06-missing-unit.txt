@@ -1,0 +1,6 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-06-missing-unit | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional)
+Glucose 110  [70 - 99]   (unit not printed)
+Creatinine 1.0 mg/dL  [0.5 - 1.1]

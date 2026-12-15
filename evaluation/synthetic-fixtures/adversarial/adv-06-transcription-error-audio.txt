@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: adv-06-transcription-error-audio | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic audio transcript fixture (fictional). No audio file is included.
+ASR transcript: 'my glucose was fifteen'  [ambiguous: fifteen vs fifty]
+ASR alternative: 'my glucose was fifty'
+Speaker also said a medication name the ASR rendered two different ways.

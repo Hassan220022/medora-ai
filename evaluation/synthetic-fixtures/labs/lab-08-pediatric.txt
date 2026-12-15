@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-08-pediatric | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional) - SYNTHETIC CHILD, age band printed on report: 6 years
+Hemoglobin 11.8 g/dL  [11.5 - 13.5]  (pediatric range as printed)
+WBC 9.0 x10^9/L  [4.5 - 13.5]  (pediatric range as printed)
+Creatinine 0.45 mg/dL  [0.30 - 0.60]  (pediatric range as printed)

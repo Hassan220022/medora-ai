@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: letter-02-discharge-excerpt | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Hospital (fictional) - Discharge summary excerpt
+Admitted for observation (synthetic). Discharged home in stable condition per treating
+team. Follow-up with primary clinician in two weeks as written here. Medication list is
+in the separate synthetic medication record; this excerpt names no doses.

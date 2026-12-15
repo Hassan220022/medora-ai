@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-14-mixed-missing-and-abnormal | Patient scope: synthetic-b | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional)
+TSH 6.9 mIU/L  [0.4 - 4.5]
+Ferritin 18 ng/mL  [reference range not printed]
+Glucose 88  [70 - 99]   (unit not printed)

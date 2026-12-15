@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: letter-01-referral | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Clinic (fictional) - Referral
+Dear Colleague, please review this synthetic patient for follow-up of the laboratory
+results in their record. The patient reports fatigue (synthetic history). Please advise
+on further evaluation. No real person is described.

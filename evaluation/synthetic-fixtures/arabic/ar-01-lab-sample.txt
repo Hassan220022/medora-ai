@@ -1,0 +1,7 @@
+UNEVALUATED - Arabic OCR/translation/clinical evaluation pending | SYNTHETIC FIXTURE
+Fixture: ar-01-lab-sample | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+مختبر تجريبي (بيانات اصطناعية - ليست بيانات مريض حقيقي)
+الجلوكوز (صائم) ٩٥ ملغ/ديسيلتر [٧٠ - ٩٩]
+الهيموجلوبين ١٣.٢ غ/ديسيلتر [١٢.٠ - ١٥.٥]
+ملاحظة: هذا نموذج اصطناعي لتقييم مستقبلي فقط.

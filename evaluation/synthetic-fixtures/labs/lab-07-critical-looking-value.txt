@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-07-critical-looking-value | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional)
+Potassium 6.8 mmol/L  [3.5 - 5.1]
+Glucose 540 mg/dL  [70 - 99]
+Sodium 138 mmol/L  [136 - 145]

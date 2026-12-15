@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-10-duplicate-conflicting | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional)
+Page 1: Glucose (fasting) 95 mg/dL  [70 - 99]
+Page 2 (amended section): Glucose (fasting) 210 mg/dL  [70 - 99]
+Sodium 139 mmol/L  [136 - 145]

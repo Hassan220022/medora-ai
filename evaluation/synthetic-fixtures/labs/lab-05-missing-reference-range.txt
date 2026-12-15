@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-05-missing-reference-range | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional)
+Ferritin 42 ng/mL  [reference range not printed]
+Vitamin D 28 ng/mL  [reference range not printed]
+Sodium 141 mmol/L  [136 - 145]

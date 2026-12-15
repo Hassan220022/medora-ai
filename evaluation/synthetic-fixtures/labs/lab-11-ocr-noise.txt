@@ -1,0 +1,8 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-11-ocr-noise | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional) - raw OCR text, intentionally noisy
+Glucose 1O5 mg/dL  [70 - 99]
+Hemoglobin 13,5 g/dL  [12.0 - 15.5]
+WBC l0.2 x10^9/L  [4.0 - 11.0]
+Potassium 4,l mmol/L  [3.5 - 5.1]

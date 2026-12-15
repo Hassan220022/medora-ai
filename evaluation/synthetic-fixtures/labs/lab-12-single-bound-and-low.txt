@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-12-single-bound-and-low | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional)
+LDL Cholesterol 132 mg/dL  [< 100]
+HDL Cholesterol 38 mg/dL  [> 40]
+Sodium 128 mmol/L  [136 - 145]

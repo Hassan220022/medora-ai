@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: letter-03-imaging-report | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Imaging Center (fictional) - Chest radiograph report text
+Radiologist impression (synthetic): 'No focal consolidation described in this synthetic
+report. Clinical correlation recommended by the reporting radiologist.'
+This fixture is report TEXT only; no image is provided.

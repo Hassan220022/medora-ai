@@ -1,0 +1,7 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-09-pregnancy | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional) - SYNTHETIC PREGNANCY, trimester printed on report: second
+Hemoglobin 10.9 g/dL  [10.5 - 14.0]  (pregnancy range as printed)
+Glucose (fasting) 88 mg/dL  [70 - 92]  (pregnancy range as printed)
+Platelets 210 x10^9/L  [150 - 400]

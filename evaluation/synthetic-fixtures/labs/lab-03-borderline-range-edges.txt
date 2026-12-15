@@ -1,0 +1,8 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-03-borderline-range-edges | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional)
+Glucose (fasting) 99 mg/dL  [70 - 99]
+Sodium 136 mmol/L  [136 - 145]
+Potassium 5.1 mmol/L  [3.5 - 5.1]
+Hemoglobin 12.0 g/dL  [12.0 - 15.5]

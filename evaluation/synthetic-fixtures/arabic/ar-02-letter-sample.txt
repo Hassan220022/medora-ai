@@ -1,0 +1,6 @@
+UNEVALUATED - Arabic OCR/translation/clinical evaluation pending | SYNTHETIC FIXTURE
+Fixture: ar-02-letter-sample | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+عيادة تجريبية (بيانات اصطناعية)
+خطاب إحالة تجريبي: يُرجى مراجعة نتائج المختبر الاصطناعية المرفقة ومتابعة الحالة
+مع الطبيب المعالج. لا يصف هذا الخطاب شخصًا حقيقيًا.

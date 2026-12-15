@@ -1,0 +1,6 @@
+SYNTHETIC FIXTURE - NOT REAL PATIENT DATA
+Fixture: lab-04-unit-mismatch | Patient scope: synthetic-a | Policy: 1.0.0
+========================================================================
+Synthetic Laboratory (fictional) - units intentionally inconsistent with printed ranges
+Glucose 180 mg/dL  [3.9 - 5.5]   (range printed without unit; system expected unit mmol/L)
+Hemoglobin 135 g/L  [12.0 - 15.5]  (range printed without unit; system expected unit g/dL)
