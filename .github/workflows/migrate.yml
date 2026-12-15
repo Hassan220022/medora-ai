@@ -1,0 +1,47 @@
+name: Migrate Neon (Infisical OIDC)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch env from Infisical
+        uses: Infisical/secrets-action@v1
+        with:
+          method: oidc
+          identity-id: ${{ vars.INFISICAL_IDENTITY_ID }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          env-slug: prod
+      - uses: astral-sh/setup-uv@v5
+      - name: Run Alembic migrations against Neon
+        working-directory: apps/api
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL_DIRECT }}
+        run: |
+          export DATABASE_URL="${DATABASE_URL/postgresql:\/\//postgresql+psycopg:\/\/}"
+          uv sync --frozen
+          uv run alembic upgrade head
+          uv run alembic current
+      - name: Verify tables and RLS
+        working-directory: apps/api
+        env:
+          DATABASE_URL: ${{ env.DATABASE_URL_DIRECT }}
+        run: |
+          uv run python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+          url = os.environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg://", 1)
+          with create_engine(url).connect() as c:
+              tables = c.execute(text("select count(*) from pg_tables where schemaname='public'")).scalar()
+              rls = c.execute(text("select count(*) from pg_tables where schemaname='public' and rowsecurity")).scalar()
+              policies = c.execute(text("select count(*) from pg_policies where schemaname='public'")).scalar()
+          print(f"tables={tables} rls_tables={rls} policies={policies}")
+          assert tables >= 18, tables
+          PY
