@@ -59,13 +59,14 @@ public class SecureVaultModule: Module {
       if request.deleteSourceAfterSuccess {
         try SecureDelete.delete(source)
       }
-      return [
+      let payload: [String: Any] = [
         "destinationPath": destination.path,
         "plaintextBytes": result.plaintextBytes,
         "containerBytes": result.containerBytes,
         "chunkCount": result.chunkCount,
         "sha256Plaintext": result.sha256Plaintext,
       ]
+      return payload
     }
 
     AsyncFunction("decryptFile") { (request: DecryptFileRecord) async throws -> [String: Any] in
@@ -76,12 +77,13 @@ public class SecureVaultModule: Module {
       defer { fileKey.zeroize() }
       let result = try VaultCrypto.decrypt(
         source: source, destination: destination, vaultId: request.vaultId, fileKey: fileKey)
-      return [
+      let payload: [String: Any] = [
         "destinationPath": destination.path,
         "plaintextBytes": result.plaintextBytes,
         "chunkCount": result.chunkCount,
         "sha256Plaintext": result.sha256Plaintext,
       ]
+      return payload
     }
 
     AsyncFunction("revealDatabaseKeyForSqlCipher") {
@@ -100,11 +102,12 @@ public class SecureVaultModule: Module {
       try VaultPaths.applyProtection(url)
       let excluded = (try? url.resourceValues(forKeys: [.isExcludedFromBackupKey]))?
         .isExcludedFromBackup ?? false
-      return [
+      let payload: [String: Any] = [
         "path": url.path,
         "excludedFromBackup": excluded,
         "protection": "complete",
       ]
+      return payload
     }
 
     AsyncFunction("destroyVault") { (vaultId: String) async throws in
