@@ -103,12 +103,6 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 scripts/generate-assets.py
-      - name: Debug Expo config
-        working-directory: apps/mobile
-        shell: bash
-        run: |
-          eas --version || true
-          ./node_modules/.bin/expo config --json > /tmp/expo-config.json 2>/tmp/expo-config.err; echo "expo config exit:$?"; head -c 2000 /tmp/expo-config.err; echo; head -c 500 /tmp/expo-config.json
       - name: Queue EAS build (no submit)
         working-directory: apps/mobile
         shell: bash
