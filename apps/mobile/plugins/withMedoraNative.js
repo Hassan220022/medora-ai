@@ -296,6 +296,7 @@ function withMedoraNative(config, options) {
     withDangerousMod,
     withProjectBuildGradle,
     withAppBuildGradle,
+    withGradleProperties,
   } = require("@expo/config-plugins");
   const fs = require("fs");
   const path = require("path");
@@ -439,6 +440,21 @@ function withMedoraNative(config, options) {
       return modConfig;
     });
   }
+
+  // App minSdk 33 (Android 13): medgemma/LiteRT-LM library declares
+  // minSdkVersion 33; app default 24 fails manifest merger.
+  config = withGradleProperties(config, (modConfig) => {
+    const props = modConfig.modResults;
+    const existing = props.find(
+      (item) => item.type === "property" && item.key === "android.minSdkVersion",
+    );
+    if (existing) {
+      existing.value = "33";
+    } else {
+      props.push({ type: "property", key: "android.minSdkVersion", value: "33" });
+    }
+    return modConfig;
+  });
 
   return config;
 }
