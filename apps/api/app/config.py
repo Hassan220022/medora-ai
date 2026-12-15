@@ -135,6 +135,8 @@ class Settings:
 
     def __post_init__(self) -> None:
         self.environment = self.environment.strip().lower() or "development"
+        if self.database_url.startswith("postgresql://"):
+            self.database_url = "postgresql+psycopg://" + self.database_url[len("postgresql://"):]
         self.oidc_issuer = self.oidc_issuer.rstrip("/")
         if not self.oidc_jwks_url and self.oidc_issuer:
             self.oidc_jwks_url = f"{self.oidc_issuer}/.well-known/jwks.json"
