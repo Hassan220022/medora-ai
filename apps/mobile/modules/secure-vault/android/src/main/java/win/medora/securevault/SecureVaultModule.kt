@@ -2,6 +2,7 @@ package win.medora.securevault
 
 import androidx.fragment.app.FragmentActivity
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -33,6 +34,20 @@ class SecureVaultModule : Module() {
   private fun activity(): FragmentActivity? =
     appContext.currentActivity as? FragmentActivity
 
+  /**
+   * Expo SDK 58 `Promise` has no `reject(Exception)` overload — only
+   * `reject(CodedException)` and `reject(code, message, cause)`. Coded
+   * errors keep their stable code; anything else is reported generically
+   * so paths/PHI never reach JS.
+   */
+  private fun rejectVault(promise: Promise, error: Exception) {
+    if (error is CodedException) {
+      promise.reject(error)
+    } else {
+      promise.reject("io_error", "Vault operation failed.", error)
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("SecureVault")
 
@@ -48,9 +63,9 @@ class SecureVaultModule : Module() {
         VaultPaths.validateVaultId(vaultId)
         keyManager().ensureVault(vaultId, requireBiometric, activity(),
           onResult = { promise.resolve(it) },
-          onError = { promise.reject(it) })
+          onError = { rejectVault(promise, it) })
       } catch (e: Exception) {
-        promise.reject(e)
+        rejectVault(promise, e)
       }
     }
 
@@ -64,9 +79,9 @@ class SecureVaultModule : Module() {
         VaultPaths.validateVaultId(vaultId)
         keyManager().unlock(vaultId, reason, activity(),
           onResult = { promise.resolve(it) },
-          onError = { promise.reject(it) })
+          onError = { rejectVault(promise, it) })
       } catch (e: Exception) {
-        promise.reject(e)
+        rejectVault(promise, e)
       }
     }
 
@@ -118,9 +133,9 @@ class SecureVaultModule : Module() {
         VaultPaths.validateVaultId(vaultId)
         keyManager().revealDatabaseKey(vaultId, reason, activity(),
           onResult = { promise.resolve(it) },
-          onError = { promise.reject(it) })
+          onError = { rejectVault(promise, it) })
       } catch (e: Exception) {
-        promise.reject(e)
+        rejectVault(promise, e)
       }
     }
 
