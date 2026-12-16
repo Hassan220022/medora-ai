@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Banner, Button, Card, EmptyState, ErrorState, HeroHeader, ListItem, Screen,
   SectionHeader, SkeletonCard,
 } from "../../src/ui/components";
@@ -67,7 +68,7 @@ export default function SourceViewer() {
       <HeroHeader
         eyebrow={t("doctor.sourceViewer", "Source document")}
         title={doc.title}
-        subtitle={`${documentKindLabel(doc.kind)} · ${t("doctor.sourceSub", "Original source — verify every cited value here")}`}
+        subtitle={`${documentKindLabel(doc.kind)} · ${t("doctor.sourceSub", "Original source. Verify every cited value here.")}`}
         icon="document"
         tone="accent"
         badge={extractionStateLabel(doc.extractionState)}
@@ -79,10 +80,10 @@ export default function SourceViewer() {
       />
 
       <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
-        <Badge label={`${doc.pageCount} ${t("records.pages", "page(s)")}`} tone="neutral" icon="document" />
+        <Badge label={plural(doc.pageCount, t("records.page", "page"), t("records.pages", "pages"))} tone="neutral" icon="document" />
         <Badge label={formatDateTime(doc.importedAt)} tone="neutral" icon="clock" />
         <Badge
-          label={`${observations.length} ${t("doctor.values", "values")}`}
+          label={plural(observations.length, t("doctor.valueOne", "value"), t("doctor.values", "values"))}
           tone="accent"
           icon="lab"
         />
@@ -106,7 +107,7 @@ export default function SourceViewer() {
           <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
             {t("doctor.sourceBody", "The original stays encrypted in the vault. Evidence spans below link each extracted value to its page and source text.")}
           </Text>
-          <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
+          <Text selectable style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
             {`SHA-256: ${String(doc.sha256 ?? "").slice(0, 16)}… · ${doc.mimeType}`}
           </Text>
         </Card>
@@ -141,7 +142,7 @@ export default function SourceViewer() {
             title={`${o.name}: ${o.value} ${o.unit}`}
             subtitle={referenceRangeText(o.referenceLow, o.referenceHigh, o.unit)}
             meta={o.sourceSpan
-              ? `${t("review.page", "Page")} ${o.sourceSpan.page + 1} · “${o.sourceSpan.text}” · ${o.validationState}`
+              ? `${t("review.page", "Page")} ${o.sourceSpan.page + 1} · "${o.sourceSpan.text}" · ${o.validationState}`
               : `${o.validationState} · ${o.provenance}`}
             badge={flagLabel(flagObservation(o))}
             badgeTone={flagTone(flagObservation(o))}

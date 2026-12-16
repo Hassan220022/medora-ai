@@ -114,7 +114,7 @@ export default function Role() {
                 >
                   <Icon name={opt.icon} size={20} color={isSelected ? theme.accent : theme.textMuted} />
                 </View>
-                <View style={{ flex: 1, gap: spacing[25] }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75], flexWrap: "wrap" }}>
                     <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: fontFace.semibold }}>
                       {opt.title}

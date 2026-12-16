@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
 import { fontFace, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Banner, Button, Card, EmptyState, ProgressBar, Screen, SectionHeader,
   SummaryBanner, TextField, ToggleRow,
 } from "../../src/ui/components";
@@ -170,7 +171,7 @@ export default function ExtractionReview() {
         tone="warning"
         icon="shield"
         title={t("review.gateTitle", "Confirm every value before explanation")}
-        body={t("review.gateBody", "OCR can misread numbers. Check each value against the original report, correct it if needed, then confirm it. Values are flagged only by the deterministic range printed on the report — Medora never diagnoses. Editing a value un-confirms it.")}
+        body={t("review.gateBody", "OCR can misread numbers. Check each value against the original report, correct it if needed, then confirm it. Values are flagged only by the deterministic range printed on the report. Medora never diagnoses. Editing a value un-confirms it.")}
       />
 
       {docQuery.data?.title ? (
@@ -213,7 +214,7 @@ export default function ExtractionReview() {
               </View>
               <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
                 {referenceRangeText(row.referenceLow, row.referenceHigh, row.unit)}
-                {row.sourceText ? ` · ${t("review.source", "Source")}: “${row.sourceText}” (${t("review.page", "page")} ${row.page + 1})` : ""}
+                {row.sourceText ? ` · ${t("review.source", "Source")}: "${row.sourceText}" (${t("review.page", "page")} ${row.page + 1})` : ""}
               </Text>
               <View style={{ flexDirection: "row", gap: spacing[100] }}>
                 <View style={{ flex: 1 }}>
@@ -275,7 +276,7 @@ export default function ExtractionReview() {
         <Card variant="accent">
           <Badge label={t("review.saved", "Values confirmed and saved")} tone="success" icon="check-circle" />
           <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: fontFace.regular }}>
-            {saved.length} {t("review.savedBody", "value(s) saved with your confirmation as provenance.")}
+            {plural(saved.length, t("review.savedBodyOne", "value saved with your confirmation as provenance."), t("review.savedBody", "values saved with your confirmation as provenance."))}
           </Text>
           <Button label={t("review.explain", "Explain in plain language")} icon="sparkle" loading={explaining} onPress={explain} />
           <Button

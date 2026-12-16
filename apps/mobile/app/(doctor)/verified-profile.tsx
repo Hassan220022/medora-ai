@@ -66,10 +66,10 @@ export default function VerifiedProfile() {
           tone={isOfflineError(status.error ?? me.error) ? "warning" : "danger"}
           icon={isOfflineError(status.error ?? me.error) ? "wifi-off" : "alert-circle"}
           title={isOfflineError(status.error ?? me.error)
-            ? t("verification.offlineTitle", "Offline — status cannot be refreshed")
+            ? t("verification.offlineTitle", "Offline. Status cannot be refreshed.")
             : t("doctor.profileErrorTitle", "Account details could not be loaded")}
           body={isOfflineError(status.error ?? me.error)
-            ? t("verification.offline", "Offline — status cannot be refreshed. Doctor access follows the last verified status within its expiry.")
+            ? t("verification.offline", "Offline. Status cannot be refreshed. Doctor access follows the last verified status within its expiry.")
             : t("doctor.profileError", "Account details could not be loaded. Local workspace data is unaffected.")}
         />
       ) : null}

@@ -101,8 +101,8 @@ export default function Permissions() {
         icon="camera"
         iconTone={camera?.granted ? "success" : "neutral"}
         title={t("permissions.camera", "Camera")}
-        subtitle={camera?.granted ? t("permissions.granted", "Granted — used only to scan documents into your vault")
-          : camera?.canAskAgain ? t("permissions.notGranted", "Not granted yet") : t("permissions.deniedSettings", "Denied — enable in system settings")}
+        subtitle={camera?.granted ? t("permissions.granted", "Granted. Used only to scan documents into your vault.")
+          : camera?.canAskAgain ? t("permissions.notGranted", "Not granted yet") : t("permissions.deniedSettings", "Denied. Enable it in system settings.")}
         badge={camera?.granted ? t("permissions.on", "On") : t("permissions.off", "Off")}
         badgeTone={camera?.granted ? "success" : "neutral"}
       />
@@ -113,7 +113,7 @@ export default function Permissions() {
         icon="document"
         iconTone={photos === "granted" ? "success" : "neutral"}
         title={t("permissions.photos", "Photo library")}
-        subtitle={`${t("permissions.status", "Status")}: ${photos} — ${t("permissions.photosSub", "used only to import report photos you pick")}`}
+        subtitle={`${t("permissions.status", "Status")}: ${photos} · ${t("permissions.photosSub", "used only to import report photos you pick")}`}
         badge={photos === "granted" ? t("permissions.on", "On") : t("permissions.off", "Off")}
         badgeTone={photos === "granted" ? "success" : "neutral"}
       />

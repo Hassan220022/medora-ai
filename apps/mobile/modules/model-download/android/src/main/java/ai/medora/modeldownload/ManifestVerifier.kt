@@ -40,7 +40,7 @@ object ManifestVerifier {
    * a local dev key and embed its public half in a local build instead.
    */
   const val EMBEDDED_RELEASE_PUBLIC_KEY_BASE64 =
-    "REPLACE_BEFORE_RELEASE:embed-ed25519-release-public-key-in-native-verifiers"
+    "bJZ5aZkIrdNxfah9Ev06jLRWAa+HQFOBDEABbsxxtm0="
 
   val isPlaceholderKey: Boolean
     get() = EMBEDDED_RELEASE_PUBLIC_KEY_BASE64.startsWith("REPLACE_BEFORE_RELEASE")

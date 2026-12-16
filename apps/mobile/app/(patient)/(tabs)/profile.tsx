@@ -117,7 +117,7 @@ export default function Profile() {
     },
     {
       title: t("profile.modelManager", "Model Manager"),
-      subtitle: t("profile.modelManagerSub", "On-device AI models — downloaded and verified locally"),
+      subtitle: t("profile.modelManagerSub", "On-device AI models, downloaded and verified locally"),
       route: "/(shared)/model-manager",
       icon: "cpu",
     },
@@ -164,14 +164,14 @@ export default function Profile() {
       <Card variant="elevated" padding="lg">
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[200] }}>
           <View style={{
-            width: 64, height: 64, borderRadius: radius.full, backgroundColor: theme.accentSoft,
+            flexShrink: 0, width: 64, height: 64, borderRadius: radius.full, backgroundColor: theme.accentSoft,
             alignItems: "center", justifyContent: "center",
           }}>
             <Text style={{ ...textStyles.heading5, color: theme.accent, fontFamily: fontFace.semibold }}>
               {initials(displayName)}
             </Text>
           </View>
-          <View style={{ flex: 1, gap: spacing[75] }}>
+          <View style={{ flex: 1, minWidth: 0, gap: spacing[75] }}>
             <Text style={{ ...textStyles.heading6, color: theme.text, fontFamily: fontFace.semibold }}>
               {displayName}
             </Text>

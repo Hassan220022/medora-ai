@@ -30,7 +30,7 @@ function ImportAction(props: { label: string; hint: string; icon: IconName; onPr
       style={{ flexBasis: "46%", flexGrow: 1, opacity: props.disabled ? 0.5 : 1 }}
     >
       <View style={{
-        width: 40, height: 40, borderRadius: radius.md, backgroundColor: theme.accentSoft,
+        flexShrink: 0, width: 40, height: 40, borderRadius: radius.md, backgroundColor: theme.accentSoft,
         alignItems: "center", justifyContent: "center",
       }}>
         <Icon name={props.icon} size={20} color={theme.accent} />
@@ -74,7 +74,7 @@ export default function Scanner() {
       stashCandidates(doc.id, candidates);
       await queryClient.invalidateQueries({ queryKey: ["documents", scopeId] });
       if (!result.ocrAvailable) {
-        setOcrNote(t("scanner.ocrUnavailable", "On-device OCR is unavailable in this build, so no values were extracted automatically. You can review the document and enter values manually — Medora will not invent them."));
+        setOcrNote(t("scanner.ocrUnavailable", "On-device OCR is unavailable in this build, so no values were extracted automatically. You can review the document and enter values manually. Medora will not invent them."));
       }
       if (candidates.length > 0) {
         router.push({ pathname: "/(patient)/extraction-review", params: { documentId: doc.id } } as any);
@@ -147,7 +147,7 @@ export default function Scanner() {
         tone="info"
         icon="lock"
         title={t("scanner.pipelineTitle", "On-device OCR pipeline")}
-        body={t("scanner.pipelineBody", "The file stays in your encrypted vault. Text extraction runs on this device — nothing is uploaded in local-only mode. Extracted values are never explained until you confirm each one.")}
+        body={t("scanner.pipelineBody", "The file stays in your encrypted vault. Text extraction runs on this device. Nothing is uploaded in local-only mode. Extracted values are never explained until you confirm each one.")}
       />
 
       <SectionHeader title={t("scanner.docType", "Document type")} subtitle={t("scanner.docTypeSub", "Choose what you are adding so labels and fields match.")} />
@@ -164,12 +164,12 @@ export default function Scanner() {
       <Card padding="lg">
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
           <View style={{
-            width: 44, height: 44, borderRadius: radius.lg, backgroundColor: theme.accentSoft,
+            flexShrink: 0, width: 44, height: 44, borderRadius: radius.lg, backgroundColor: theme.accentSoft,
             alignItems: "center", justifyContent: "center",
           }}>
             <Icon name="camera" size={22} color={theme.accent} />
           </View>
-          <View style={{ flex: 1, gap: spacing[25] }}>
+          <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
             <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: fontFace.semibold }}>
               {t("scanner.cameraTitle", "Camera scan")}
             </Text>

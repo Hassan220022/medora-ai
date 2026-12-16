@@ -26,11 +26,14 @@ export function RedFlagBanner({ guidance }: { guidance: string }) {
   );
 }
 
-export function EngineBanner({ compact }: { compact?: boolean }) {
+export function EngineBanner({ compact, hideAction }: { compact?: boolean; hideAction?: boolean }) {
   const { theme } = useTheme();
   const router = useRouter();
   const { t } = useTranslation();
   const { state, available, probing } = useEngineStatus();
+  // `hideAction` drops the "Open model manager" button on screens that already
+  // own model install and verification, so the banner never links to the
+  // screen the reader is standing on.
   if (available && state === "ready") {
     return (
       <Banner tone="success" icon="cpu">
@@ -47,7 +50,7 @@ export function EngineBanner({ compact }: { compact?: boolean }) {
     <Banner
       tone="warning"
       icon="cpu"
-      action={
+      action={hideAction ? undefined : (
         <Button
           label={t("engine.openManager", "Open model manager")}
           variant="secondary"
@@ -55,7 +58,7 @@ export function EngineBanner({ compact }: { compact?: boolean }) {
           icon="cpu"
           onPress={() => router.push("/(shared)/model-manager" as any)}
         />
-      }
+      )}
     >
       <View style={{ gap: spacing[50] }}>
         <Badge
@@ -66,7 +69,7 @@ export function EngineBanner({ compact }: { compact?: boolean }) {
         <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: "Manrope_400Regular" }}>
           {compact
             ? t("engine.unavailableShort", "AI explanations are unavailable until the on-device model is installed. Your records still work offline.")
-            : t("engine.unavailable", "AI explanations are unavailable until the on-device model is downloaded and verified on a supported device. Medora never substitutes a cloud model silently, and it will not invent answers. Your records, timeline and exports still work offline.")}
+            : t("engine.unavailable", "AI explanations stay unavailable until the on-device model is downloaded and verified on a supported device. Medora never swaps in a cloud model silently and never invents an answer. Your records, timeline and exports still work offline.")}
         </Text>
       </View>
     </Banner>
@@ -124,7 +127,7 @@ export function RoleGate({ capability, children }: { capability: Capability; chi
         {t("gate.title", "This area needs a verified clinician account")}
       </Text>
       <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-        {t("gate.body", "Guest and patient mode cannot enable doctor features. Sign in and complete professional verification; access is enforced by role checks in the services, not only by hidden tabs.")}
+        {t("gate.body", "Guest and patient mode cannot enable doctor features. Sign in and complete professional verification. Role checks in the services enforce access, not hidden tabs.")}
       </Text>
       <Button label={t("gate.verify", "Sign in and verify")} onPress={() => router.push("/(onboarding)/sign-in" as any)} />
       <Button label={t("gate.patient", "Continue as patient")} variant="secondary"

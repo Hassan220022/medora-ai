@@ -479,7 +479,7 @@ export default function ModelDownload() {
                 label={progress ? `${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}` : undefined}
               />
               <Badge
-                label={t("model.pausedBadge", "Paused — verified chunks kept")}
+                label={t("model.pausedBadge", "Paused, verified chunks kept")}
                 tone="warning"
                 icon="clock"
               />

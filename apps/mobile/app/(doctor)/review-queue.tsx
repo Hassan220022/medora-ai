@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Banner, Button, Card, EmptyState, ErrorState, FilterChips, MetricRow,
   Screen, SectionHeader, SkeletonCard,
 } from "../../src/ui/components";
@@ -118,20 +119,20 @@ export default function ReviewQueue() {
             <Card key={n.id} variant={needsEdit ? "warning" : "default"}>
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
                 <View style={{
-                  width: 40, height: 40, borderRadius: radius.md, backgroundColor: needsEdit ? theme.warningSoft : theme.successSoft,
+                  flexShrink: 0, width: 40, height: 40, borderRadius: radius.md, backgroundColor: needsEdit ? theme.warningSoft : theme.successSoft,
                   alignItems: "center", justifyContent: "center",
                 }}>
                   <Icon name={signed ? "check-circle" : "note"} size={20} color={needsEdit ? theme.warning : theme.success} />
                 </View>
-                <View style={{ flex: 1, gap: spacing[25] }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
                   <Text style={{ ...textStyles.title3, color: theme.text, fontFamily: fontFace.medium }}>
-                    {`${titleCase(n.kind)} — ${titleCase(n.status)}`}
+                    {`${titleCase(n.kind)} · ${titleCase(n.status)}`}
                   </Text>
                   <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
                     {String(n.body ?? "").slice(0, 160)}
                   </Text>
                   <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
-                    {`${formatDateTime(n.updatedAt)} · ${(n.sourceIds ?? []).length} ${t("chat.sources", "sources")}${n.modelRevision ? ` · ${n.modelRevision}` : ""}`}
+                    {`${formatDateTime(n.updatedAt)} · ${plural((n.sourceIds ?? []).length, t("chat.sourceOne", "source"), t("chat.sources", "sources"))}${n.modelRevision ? ` · ${n.modelRevision}` : ""}`}
                   </Text>
                 </View>
                 <Badge

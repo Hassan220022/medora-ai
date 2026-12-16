@@ -81,7 +81,7 @@ export default function VisitPrep() {
   return (
     <Screen
       title={t("visitPrep.title", "Prepare your visit")}
-      subtitle={t("visitPrep.subtitle", "Questions grounded in your confirmed values and medication list — to discuss with your clinician, not a diagnosis.")}
+      subtitle={t("visitPrep.subtitle", "Questions grounded in your confirmed values and medication list. To discuss with your clinician, not a diagnosis.")}
     >
       <SummaryBanner
         eyebrow={t("visitPrep.eyebrow", "Pre-visit summary")}

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fontFace, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Banner, Button, Card, EmptyState, ErrorState, Screen, SectionHeader,
   SkeletonCard, TextField,
 } from "../../src/ui/components";
@@ -17,8 +18,8 @@ const SECTIONS = ["Subjective", "Objective", "Assessment", "Plan"] as const;
 const SECTION_HINT: Record<string, string> = {
   Subjective: "Symptoms, history and concerns in the patient's words.",
   Objective: "Examination findings and confirmed record values.",
-  Assessment: "Clinical impression — the model does not diagnose.",
-  Plan: "Next steps — the model does not prescribe or change doses.",
+  Assessment: "Clinical impression. The model does not diagnose.",
+  Plan: "Next steps. The model does not prescribe or change doses.",
 };
 
 function parseSections(body: string): Record<string, string> {
@@ -130,12 +131,12 @@ export default function SoapEditor() {
     >
       <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
         <Badge
-          label={note.status === "ai_draft" ? t("doctor.aiDraftBadge", "AI draft — not official") : titleCase(note.status)}
+          label={note.status === "ai_draft" ? t("doctor.aiDraftBadge", "AI draft, not official") : titleCase(note.status)}
           tone={approved ? "success" : "warning"}
           icon={approved ? "check-circle" : "sparkle"}
         />
         {(note.sourceIds ?? []).length ? (
-          <Badge label={`${note.sourceIds.length} ${t("chat.sources", "sources")}`} tone="accent" icon="document" />
+          <Badge label={plural(note.sourceIds.length, t("chat.sourceOne", "source"), t("chat.sources", "sources"))} tone="accent" icon="document" />
         ) : null}
         {dirty ? <Badge label={t("doctor.unsaved", "Unsaved edits")} tone="warning" icon="edit" /> : null}
         {saved && !dirty ? <Badge label={t("doctor.saved", "Saved")} tone="success" icon="check" /> : null}
@@ -145,7 +146,7 @@ export default function SoapEditor() {
         <Banner
           tone="warning"
           icon="shield"
-          title={t("doctor.aiDraftProvenance", "AI-generated draft — requires clinician review")}
+          title={t("doctor.aiDraftProvenance", "AI-generated draft. Requires clinician review.")}
           body={t("doctor.aiDraftProvenanceBody", "This is not an official record. Edit it, verify every claim against its source, then sign approval before export.")}
         />
       ) : null}
@@ -198,9 +199,9 @@ export default function SoapEditor() {
             editable={!approved}
             onChangeText={(v) => { setSections((prev) => ({ ...(prev ?? {}), [section]: v })); setSaved(false); }}
             placeholder={section === "Assessment"
-              ? t("doctor.assessmentPlaceholder", "Your clinical assessment — the model does not diagnose")
+              ? t("doctor.assessmentPlaceholder", "Your clinical assessment. The model does not diagnose.")
               : section === "Plan"
-                ? t("doctor.planPlaceholder", "Your plan — the model does not prescribe")
+                ? t("doctor.planPlaceholder", "Your plan. The model does not prescribe.")
                 : ""}
           />
         </Card>

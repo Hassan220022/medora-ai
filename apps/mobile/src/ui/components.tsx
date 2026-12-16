@@ -31,6 +31,10 @@ function fontFor(weight?: string): string {
 function txt(style: { fontSize: number; lineHeight: number; fontWeight: string }, color: string): TextStyle {
   return { fontSize: style.fontSize, lineHeight: style.lineHeight, fontWeight: style.fontWeight as TextStyle["fontWeight"], fontFamily: fontFor(style.fontWeight), color };
 }
+/** English plural pick: plural(1, "value", "values") -> "1 value". */
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${Math.abs(count) === 1 ? one : many}`;
+}
 /** Small uppercase overline label (12/500, tracked). */
 function caps(color: string): TextStyle {
   return { ...txt(textStyles.caption4, color), letterSpacing: 0.6, textTransform: "uppercase" };
@@ -586,7 +590,7 @@ export function HeroHeader(props: {
             </View>
           ) : null}
         </View>
-        {props.action ? <View style={{ alignSelf: "center" }}>{props.action}</View> : null}
+        {props.action ? <View style={{ alignSelf: "center", flexShrink: 0 }}>{props.action}</View> : null}
       </View>
       {meta.length ? (
         <View style={{
@@ -600,8 +604,9 @@ export function HeroHeader(props: {
               <View key={`${label}-${i}`} style={{
                 paddingHorizontal: spacing[100], paddingVertical: spacing[25],
                 borderRadius: radius.full, backgroundColor: theme.surfaceMuted,
+                maxWidth: "100%",
               }}>
-                <Text style={txt(textStyles.caption5, theme.textMuted)}>{label}</Text>
+                <Text selectable numberOfLines={1} style={[txt(textStyles.caption5, theme.textMuted), { flexShrink: 1 }]}>{label}</Text>
               </View>
             );
           })}
@@ -876,10 +881,21 @@ export function TextField(props: {
   keyboardType?: "default" | "email-address" | "numeric" | "decimal-pad" | "phone-pad";
   autoCapitalize?: "none" | "sentences" | "words"; editable?: boolean; accessibilityLabel?: string;
   icon?: IconName;
+  returnKeyType?: "default" | "done" | "go" | "next" | "search" | "send";
+  onSubmitEditing?: () => void;
+  autoCorrect?: boolean;
+  maxLength?: number;
 }) {
   const { theme } = useTheme();
   const [focused, setFocused] = useState(false);
   const borderColor = props.error ? theme.danger : focused ? theme.focus : theme.border;
+  // iOS clears single-line fields with a native ✕ button. Multiline composers
+  // keep their own text so the control never fights the keyboard.
+  const clearable = !props.multiline && !props.secureTextEntry && props.editable !== false;
+  const isSearch = props.icon === "search";
+  const isEmail = props.keyboardType === "email-address";
+  const resolvedAutoCapitalize = props.autoCapitalize ?? (isEmail || isSearch ? "none" : "sentences");
+  const resolvedReturnKey = props.returnKeyType ?? (isSearch ? "search" : props.multiline ? "default" : "done");
   return (
     <View style={{ gap: spacing[50] }}>
       <Text style={txt(textStyles.title4, theme.text)}>{props.label}</Text>
@@ -905,10 +921,16 @@ export function TextField(props: {
           value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder}
           placeholderTextColor={theme.textMuted} multiline={props.multiline}
           secureTextEntry={props.secureTextEntry} keyboardType={props.keyboardType ?? "default"}
-          autoCapitalize={props.autoCapitalize ?? "sentences"} editable={props.editable !== false}
+          autoCapitalize={resolvedAutoCapitalize} editable={props.editable !== false}
+          autoCorrect={props.autoCorrect ?? !(props.secureTextEntry || isSearch || isEmail)}
+          returnKeyType={resolvedReturnKey}
+          clearButtonMode={clearable ? "while-editing" : "never"}
+          submitBehavior={props.multiline ? "newline" : "blurAndSubmit"}
+          onSubmitEditing={props.onSubmitEditing}
+          maxLength={props.maxLength}
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           style={{
-            flex: 1, minHeight: props.multiline ? 80 : minTouchTarget - spacing[50],
+            flex: 1, minWidth: 0, minHeight: props.multiline ? 80 : minTouchTarget - spacing[50],
             color: theme.text,
             paddingVertical: props.multiline ? spacing[25] : spacing[100],
             paddingHorizontal: 0,
@@ -942,8 +964,9 @@ export function SectionHeader(props: {
               <View style={{
                 paddingHorizontal: spacing[75], paddingVertical: spacing[25],
                 borderRadius: radius.full, backgroundColor: theme.surfaceMuted,
+                flexShrink: 0,
               }}>
-                <Text style={txt(textStyles.caption4, theme.textMuted)}>{props.count}</Text>
+                <Text style={[txt(textStyles.caption4, theme.textMuted), { fontVariant: ["tabular-nums"] }]}>{props.count}</Text>
               </View>
             ) : null}
           </View>
@@ -953,9 +976,9 @@ export function SectionHeader(props: {
           <SpringPressable
             accessibilityRole="button" accessibilityLabel={props.actionLabel} onPress={props.onAction}
             haptic="light"
-            style={{ minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: spacing[75] }}
+            style={{ minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: spacing[75], flexShrink: 0 }}
           >
-            <Text style={txt(textStyles.body5, theme.accent)}>{props.actionLabel}</Text>
+            <Text numberOfLines={1} style={txt(textStyles.body5, theme.accent)}>{props.actionLabel}</Text>
           </SpringPressable>
         ) : null}
       </View>
@@ -985,7 +1008,7 @@ export function MetricTile(props: {
         <Text numberOfLines={1} style={[caps(theme.textMuted), { flexShrink: 1 }]}>{props.label}</Text>
       </View>
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing[50], flexWrap: "wrap" }}>
-        <Text style={txt(textStyles.heading5, valueColor)}>{props.value}</Text>
+        <Text style={[txt(textStyles.heading5, valueColor), { fontVariant: ["tabular-nums"] }]}>{props.value}</Text>
         {props.unit ? <Text style={txt(textStyles.caption5, theme.textMuted)}>{props.unit}</Text> : null}
       </View>
       {props.hint ? <Text numberOfLines={2} style={txt(textStyles.caption5, theme.textMuted)}>{props.hint}</Text> : null}
@@ -995,6 +1018,7 @@ export function MetricTile(props: {
   const style: ViewStyle = {
     flex: 1,
     minWidth: 120,
+    maxWidth: "100%",
     gap: spacing[50],
     borderRadius: radius.xl,
     padding: spacing[200],
@@ -1043,6 +1067,9 @@ export function ListItem(props: {
   right?: React.ReactNode; onPress?: () => void;
   accessibilityLabel?: string; showChevron?: boolean;
   variant?: "default" | "muted";
+  /** Renders `meta` as copyable text. Use for ids, hashes and timestamps;
+   *  omit it on rows whose title/subtitle carry the data and the row is tappable. */
+  selectableMeta?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { theme, scheme } = useTheme();
@@ -1052,7 +1079,7 @@ export function ListItem(props: {
     <>
       {props.icon ? (
         <View style={{
-          width: 40, height: 40, borderRadius: radius.md,
+          width: 40, height: 40, borderRadius: radius.md, flexShrink: 0,
           backgroundColor: props.iconTone && props.iconTone !== "accent" ? t.soft : theme.surfaceMuted,
           alignItems: "center", justifyContent: "center",
         }}>
@@ -1061,13 +1088,17 @@ export function ListItem(props: {
       ) : null}
       <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75], flexWrap: "wrap" }}>
-          <Text style={[txt(textStyles.title3, theme.text), { flexShrink: 1 }]}>{props.title}</Text>
+          <Text numberOfLines={2} style={[txt(textStyles.title3, theme.text), { flexShrink: 1 }]}>{props.title}</Text>
           {props.badge ? <Badge label={props.badge} tone={props.badgeTone ?? "neutral"} /> : null}
         </View>
-        {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
-        {props.meta ? <Text style={txt(textStyles.caption5, theme.textMuted)}>{props.meta}</Text> : null}
+        {props.subtitle ? <Text numberOfLines={3} style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
+        {props.meta ? <Text selectable={props.selectableMeta} numberOfLines={2} style={txt(textStyles.caption5, theme.textMuted)}>{props.meta}</Text> : null}
       </View>
-      {props.right ?? (showChevron ? <Icon name="caret-right" size={18} color={theme.textMuted} /> : null)}
+      {props.right !== undefined || showChevron ? (
+        <View style={{ flexShrink: 0, maxWidth: "45%" }}>
+          {props.right ?? <Icon name="caret-right" size={18} color={theme.textMuted} />}
+        </View>
+      ) : null}
     </>
   );
   const style: ViewStyle = {
@@ -1142,10 +1173,10 @@ export function Banner(props: {
         borderRadius: radius.lg, padding: spacing[200],
       }, props.style]}
     >
-      <View style={{ paddingTop: spacing[25] }}>
+      <View style={{ paddingTop: spacing[25], flexShrink: 0 }}>
         <Icon name={props.icon ?? toneIcon(tone)} size={20} color={t.fg} />
       </View>
-      <View style={{ flex: 1, gap: spacing[50] }}>
+      <View style={{ flex: 1, minWidth: 0, gap: spacing[50] }}>
         {props.title ? <Text style={txt(textStyles.title3, theme.text)}>{props.title}</Text> : null}
         {props.body ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.body}</Text> : null}
         {props.children}
@@ -1243,7 +1274,7 @@ export function ErrorState(props: { title?: string; body?: string; onRetry?: () 
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
         <Icon name="alert-circle" size={20} color={theme.danger} />
-        <Text style={[txt(textStyles.title2, theme.danger), { flex: 1 }]}>{props.title ?? "Something went wrong"}</Text>
+        <Text style={[txt(textStyles.title2, theme.danger), { flex: 1, minWidth: 0 }]}>{props.title ?? "Something went wrong"}</Text>
       </View>
       {props.body ? <Text style={txt(textStyles.body6, theme.text)}>{props.body}</Text> : null}
       {props.onRetry ? <Button label="Try again" variant="secondary" icon="refresh" onPress={props.onRetry} /> : null}
@@ -1336,7 +1367,7 @@ export function AiOutputView(props: { output: AiOutput }) {
     <Card>
       <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap", alignItems: "center" }}>
         <Badge
-          label={o.kind === "abstention" ? "No verified answer" : "AI-generated — review required"}
+          label={o.kind === "abstention" ? "No verified answer" : "AI-generated, review required"}
           tone={o.kind === "abstention" ? "warning" : "accent"}
           icon={o.kind === "abstention" ? "warning" : "sparkle"}
         />
@@ -1348,7 +1379,7 @@ export function AiOutputView(props: { output: AiOutput }) {
         <View key={`${item.title}-${i}`} style={{ gap: spacing[25] }}>
           <Text style={txt(textStyles.title3, theme.text)}>{item.title}</Text>
           <Text style={txt(textStyles.body6, theme.text)}>{item.body}</Text>
-          {item.sourceIds.length ? <Text style={txt(textStyles.caption5, theme.textMuted)}>Sources: {item.sourceIds.join(", ")}</Text> : null}
+          {item.sourceIds.length ? <Text selectable style={txt(textStyles.caption5, theme.textMuted)}>Sources: {item.sourceIds.join(", ")}</Text> : null}
         </View>
       ))}
 
@@ -1386,7 +1417,7 @@ export function AiOutputView(props: { output: AiOutput }) {
       ) : null}
 
       {o.sourceIds.length ? (
-        <Text style={txt(textStyles.caption5, theme.textMuted)}>Source IDs: {o.sourceIds.join(", ")}</Text>
+        <Text selectable style={txt(textStyles.caption5, theme.textMuted)}>Source IDs: {o.sourceIds.join(", ")}</Text>
       ) : null}
       {o.limitations.length ? (
         <View style={{ gap: spacing[25] }}>
@@ -1441,7 +1472,7 @@ export function LabTrendChart(props: {
       </View>
       {props.referenceLow !== undefined || props.referenceHigh !== undefined ? (
         <Text style={txt(textStyles.caption5, theme.textMuted)}>
-          Shaded band = printed reference range{props.referenceLow !== undefined ? ` from ${props.referenceLow}` : ""}{props.referenceHigh !== undefined ? ` to ${props.referenceHigh}` : ""}{props.unit ? ` ${props.unit}` : ""}. Deterministic check only — not a diagnosis.
+          Shaded band = printed reference range{props.referenceLow !== undefined ? ` from ${props.referenceLow}` : ""}{props.referenceHigh !== undefined ? ` to ${props.referenceHigh}` : ""}{props.unit ? ` ${props.unit}` : ""}. Deterministic check only, not a diagnosis.
         </Text>
       ) : (
         <Text style={txt(textStyles.caption5, theme.textMuted)}>No printed reference range was confirmed, so no range band is shown.</Text>
@@ -1459,7 +1490,11 @@ export function ProgressBar(props: { value: number; label?: string }) {
   const clamped = Math.max(0, Math.min(1, Number.isFinite(props.value) ? props.value : 0));
   return (
     <View style={{ gap: spacing[50] }}>
-      {props.label ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.label} — {Math.round(clamped * 100)}%</Text> : null}
+      {props.label ? (
+        <Text style={[txt(textStyles.body6, theme.textMuted), { fontVariant: ["tabular-nums"] }]}>
+          {props.label} · {Math.round(clamped * 100)}%
+        </Text>
+      ) : null}
       <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
         style={{ height: spacing[75], borderRadius: radius.full, backgroundColor: theme.surfaceMuted, overflow: "hidden" }}>
         <View style={{ height: "100%", width: `${clamped * 100}%`, backgroundColor: theme.accent, borderRadius: radius.full }} />

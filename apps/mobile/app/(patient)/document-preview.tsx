@@ -6,6 +6,7 @@ import { flagObservation } from "@medora/contracts";
 import { useTranslation } from "react-i18next";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Banner, Button, Card, EmptyState, ErrorState, HeroHeader, ListItem, Screen, SectionHeader,
 } from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -159,7 +160,7 @@ export default function DocumentPreview() {
       `${doc.title} (${documentKindLabel(doc.kind)})`,
       `${t("preview.imported", "Imported")}: ${formatDateTime(doc.importedAt)}`,
       ...observations.filter((o) => o.validationState === "confirmed")
-        .map((o) => `${o.name}: ${o.value} ${o.unit} — ${flagLabel(flagObservation(o))}`),
+        .map((o) => `${o.name}: ${o.value} ${o.unit} · ${flagLabel(flagObservation(o))}`),
       t("preview.shareNote", "Shared from Medora AI at your request. Confirm values against the original report."),
     ];
     await shareText(doc.title, lines.join("\n"));
@@ -173,7 +174,7 @@ export default function DocumentPreview() {
       <HeroHeader
         eyebrow={documentKindLabel(doc.kind)}
         title={doc.title}
-        subtitle={`${doc.pageCount} ${t("records.pages", "page(s)")} · ${t("preview.imported", "Imported")} ${formatDateTime(doc.importedAt)}`}
+        subtitle={`${plural(doc.pageCount, t("records.page", "page"), t("records.pages", "pages"))} · ${t("preview.imported", "Imported")} ${formatDateTime(doc.importedAt)}`}
         icon="document"
         tone={stateTone}
         badge={extractionStateLabel(doc.extractionState)}
@@ -240,7 +241,7 @@ export default function DocumentPreview() {
           <EmptyState
             icon="lab"
             title={t("preview.noValues", "No values extracted")}
-            body={t("preview.noValuesBody", "OCR may be unavailable for this file, or no lab values were recognized. You can enter values manually in extraction review — Medora will not invent them.")}
+            body={t("preview.noValuesBody", "OCR may be unavailable for this file, or no lab values were recognized. You can enter values manually in extraction review. Medora will not invent them.")}
             actionLabel={t("preview.review", "Open extraction review")}
             onAction={() => router.push({ pathname: "/(patient)/extraction-review", params: { documentId: id } } as any)}
           />

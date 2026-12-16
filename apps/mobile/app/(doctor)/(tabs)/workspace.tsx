@@ -93,7 +93,7 @@ export default function Workspace() {
           />
           {hasDraft ? (
             <Button
-              label={savedNoteId ? t("doctor.draftSaved", "Draft saved — awaiting your review") : t("doctor.saveDraft", "Save as draft")}
+              label={savedNoteId ? t("doctor.draftSaved", "Draft saved, awaiting your review") : t("doctor.saveDraft", "Save as draft")}
               variant="secondary"
               icon={savedNoteId ? "check-circle" : "download"}
               disabled={!!savedNoteId}
@@ -171,7 +171,7 @@ export default function Workspace() {
         <Banner
           tone="warning"
           icon="shield"
-          title={t("doctor.aiDraftProvenance", "AI-generated draft — requires clinician review")}
+          title={t("doctor.aiDraftProvenance", "AI-generated draft. Requires clinician review.")}
           body={t("doctor.aiDraftProvenanceBody", "This is not an official record. Edit it, verify every claim against its source, then sign approval before export.")}
         />
       ) : null}
@@ -214,7 +214,7 @@ function ListPatientBanner({ name, synthetic, onSwitch }: { name: string; synthe
   return (
     <Card variant="muted">
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[100] }}>
-        <View style={{ flex: 1, gap: spacing[25] }}>
+        <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
           <Text style={{ ...textStyles.caption4, color: theme.textMuted, fontFamily: fontFace.medium, letterSpacing: 0.6 }}>
             {t("doctor.currentPatient", "Current patient").toUpperCase()}
           </Text>

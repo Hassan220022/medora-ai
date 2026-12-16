@@ -49,7 +49,7 @@ export default function ApprovalExport() {
     setBusy(true); setError(null);
     try {
       const text = [
-        `${titleCase(note.kind)} — ${current?.displayName ?? "Patient"}`,
+        `${titleCase(note.kind)} · ${current?.displayName ?? "Patient"}`,
         `${t("doctor.approvedBy", "Approved by")}: ${note.approvedBy ?? app.profileId ?? "clinician"}${note.approvedAt ? ` · ${formatDateTime(note.approvedAt)}` : ""}`,
         (note.sourceIds ?? []).length ? `${t("doctor.sourceIds", "Source IDs")}: ${note.sourceIds.join(", ")}` : "",
         "",
@@ -60,7 +60,7 @@ export default function ApprovalExport() {
       if (typeof vault.vaultExportTemp === "function") {
         await vault.vaultExportTemp(`medora-${note.kind}.txt`, text, "text/plain");
       }
-      await shareText(`${titleCase(note.kind)} — ${current?.displayName ?? "Patient"}`, text);
+      await shareText(`${titleCase(note.kind)} · ${current?.displayName ?? "Patient"}`, text);
       await repo.updateNoteStatus(id, "exported", app.profileId ?? "clinician");
       await repo.recordAudit({
         id: `audit-${Date.now()}`, actorRole: app.role, action: "note_exported",
@@ -120,7 +120,7 @@ export default function ApprovalExport() {
     >
       <SummaryBanner
         eyebrow={t("doctor.note", "Note")}
-        title={`${titleCase(note.kind)} — ${titleCase(note.status)}`}
+        title={`${titleCase(note.kind)} · ${titleCase(note.status)}`}
         subtitle={current ? `${current.displayName}${current.synthetic ? " · SYNTHETIC" : ""}` : undefined}
         icon="shield"
         tone={approved ? "success" : "warning"}

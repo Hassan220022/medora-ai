@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { spacing } from "@medora/design-system";
 import {
+  plural,
   Button, EmptyState, ErrorState, FilterChips, IconButton, ListItem, MetricRow,
   Screen, SectionHeader, SegmentedControl, TextField, type BadgeTone,
 } from "../../../src/ui/components";
@@ -144,8 +145,6 @@ export default function Records() {
             title={query ? t("records.noResults", "No matching records") : t("records.emptyTitle", "No documents yet")}
             body={query ? t("records.noResultsBody", "Try a different search or filter.") : t("records.emptyBody", "Scan or import a lab report, medical letter or prescription to start your local record.")}
             icon="records"
-            actionLabel={t("records.add", "Scan or import a document")}
-            onAction={() => router.push("/(patient)/scanner" as any)}
           />
         ) : visible.map((d: any) => (
           <ListItem
@@ -153,7 +152,7 @@ export default function Records() {
             icon={KIND_ICON[d.kind] ?? "document"}
             iconTone={d.extractionState === "confirmed" ? "success" : d.extractionState === "extracted" ? "warning" : "neutral"}
             title={d.title}
-            subtitle={`${documentKindLabel(d.kind)} · ${d.pageCount} ${t("records.pages", "page(s)")}`}
+            subtitle={`${documentKindLabel(d.kind)} · ${plural(d.pageCount, t("records.page", "page"), t("records.pages", "pages"))}`}
             meta={formatDate(d.importedAt)}
             badge={extractionStateLabel(d.extractionState)}
             badgeTone={stateTone(d.extractionState)}
@@ -174,7 +173,7 @@ export default function Records() {
           icon="search"
           iconTone="accent"
           title={t("records.searchSummary", "Search results")}
-          subtitle={`${(search.data.observations ?? []).length} ${t("records.values", "values")} · ${(search.data.messages ?? []).length} ${t("records.messages", "messages")} · ${(search.data.references ?? []).length} ${t("records.references", "references")}`}
+          subtitle={`${plural((search.data.observations ?? []).length, t("records.valueOne", "value"), t("records.values", "values"))} · ${plural((search.data.messages ?? []).length, t("records.messageOne", "message"), t("records.messages", "messages"))} · ${plural((search.data.references ?? []).length, t("records.referenceOne", "reference"), t("records.references", "references"))}`}
           onPress={() => router.push("/(patient)/lab-results" as any)}
         />
       ) : null}

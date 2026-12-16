@@ -48,7 +48,7 @@ export default function SummaryExport() {
 
   const deterministicSummary = useMemo(() => {
     const lines: string[] = [
-      `Medora AI summary — ${current?.displayName ?? "Patient"} — ${formatDate(new Date().toISOString())}`,
+      `Medora AI summary · ${current?.displayName ?? "Patient"} · ${formatDate(new Date().toISOString())}`,
       "",
     ];
     if (includeLabs) {
@@ -80,7 +80,7 @@ export default function SummaryExport() {
       lines.push(
         "Visits:",
         ...(visits.length
-          ? visits.map((e: any) => `- ${e.title} — ${e.startsAt ? formatDate(e.startsAt) : e.status}`)
+          ? visits.map((e: any) => `- ${e.title} · ${e.startsAt ? formatDate(e.startsAt) : e.status}`)
           : ["- None recorded"]),
         "",
       );
@@ -146,7 +146,7 @@ export default function SummaryExport() {
 
       <SectionHeader
         title={t("summary.recordSummary", "Record summary (no AI)")}
-        subtitle={t("summary.recordSub", "Built deterministically from your confirmed records — always available offline.")}
+        subtitle={t("summary.recordSub", "Built deterministically from your confirmed records. Always available offline.")}
         icon="document"
       />
 
@@ -171,7 +171,7 @@ export default function SummaryExport() {
       />
       <ToggleRow
         title={t("summary.toggleDocs", "Documents")}
-        subtitle={t("summary.toggleDocsSub", "Titles, kinds and import dates — not page contents.")}
+        subtitle={t("summary.toggleDocsSub", "Titles, kinds and import dates, not page contents.")}
         icon="document"
         value={includeDocuments}
         onValueChange={setIncludeDocuments}

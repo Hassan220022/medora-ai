@@ -54,7 +54,7 @@ export default function Storage() {
           await db.deleteAllLocalData();
           setWiped(true);
           await queryClient.invalidateQueries();
-        } catch (err) { setError(errorMessage(err, "Deletion failed. Some local data may remain — retry.")); }
+        } catch (err) { setError(errorMessage(err, "Deletion failed. Some local data may remain. Retry.")); }
         finally { setBusy(false); }
       }, true), true);
 

@@ -89,7 +89,7 @@ export const en = {
     done: "Done",
     search: "Search",
     loading: "Loading…",
-    offline: "Offline — local features still work",
+    offline: "Offline. Local features still work.",
     online: "Online",
     settings: "Settings",
     language: "Language",
@@ -98,9 +98,9 @@ export const en = {
     unlock: "Unlock",
     signIn: "Sign in",
     signOut: "Sign out",
-    guestMode: "Guest mode — no account connected",
+    guestMode: "Guest mode, no account connected",
     demoMode: "Demo mode",
-    syntheticData: "Synthetic demo data — not a real patient",
+    syntheticData: "Synthetic demo data, not a real patient",
     source: "Source",
     sources: "Sources",
     limitations: "Limitations",
@@ -119,7 +119,7 @@ export const en = {
     unsafeRequest:
       "I cannot diagnose, prescribe, or change doses. Please discuss this with a qualified clinician.",
     confirmBeforeExplain:
-      "Confirm the extracted values first — explanations use confirmed values only.",
+      "Confirm the extracted values first. Explanations use confirmed values only.",
   },
   engine: {
     unsupported: "This device is not supported for on-device explanations.",

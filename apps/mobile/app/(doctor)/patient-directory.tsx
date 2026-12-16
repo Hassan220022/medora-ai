@@ -96,7 +96,7 @@ export default function PatientDirectory() {
             <Card key={p.id} variant={p.archivedAt ? "muted" : "default"}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[100] }}>
                 <View style={{
-                  width: 40, height: 40, borderRadius: radius.full,
+                  flexShrink: 0, width: 40, height: 40, borderRadius: radius.full,
                   backgroundColor: active ? theme.accentSoft : theme.surfaceMuted,
                   alignItems: "center", justifyContent: "center",
                 }}>
@@ -104,7 +104,7 @@ export default function PatientDirectory() {
                     {initials(p.displayName)}
                   </Text>
                 </View>
-                <View style={{ flex: 1, gap: spacing[25] }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
                   <Text style={{ ...textStyles.title3, color: theme.text, fontFamily: fontFace.medium }}>
                     {p.displayName}
                   </Text>

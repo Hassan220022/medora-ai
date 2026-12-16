@@ -33,7 +33,7 @@ export default function Index() {
           <Image
             source={require("../assets/logo.png")}
             accessibilityIgnoresInvertColors
-            style={{ width: 64, height: 64, borderRadius: 20 }}
+            style={{ flexShrink: 0, width: 64, height: 64, borderRadius: 20 }}
           />
           <View style={{ gap: spacing[25] }}>
             <Text style={{ ...textStyles.heading6, color: theme.text, fontFamily: fontFace.semibold }}>Medora</Text>

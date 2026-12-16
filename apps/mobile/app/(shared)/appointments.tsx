@@ -144,7 +144,7 @@ export default function Appointments() {
           tone="warning"
           icon="wifi-off"
           body={isOfflineError(remote.error)
-            ? t("appointments.remoteOffline", "Offline — connected appointments cannot be refreshed. Local appointments above are complete.")
+            ? t("appointments.remoteOffline", "Offline. Connected appointments cannot be refreshed. Local appointments above are complete.")
             : t("appointments.remoteError", "Connected appointments could not be loaded. Local appointments above are unaffected.")}
         />
       ) : null}

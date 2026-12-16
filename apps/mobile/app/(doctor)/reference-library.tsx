@@ -43,7 +43,7 @@ export default function ReferenceLibrary() {
       if (list.length === 0) setError(t("doctor.noPacksManifest", "The references manifest listed no packs for this account or jurisdiction."));
     } catch (err) {
       setError(isOfflineError(err)
-        ? t("doctor.referencesOffline", "Offline — installed packs remain available; new packs need a connection and a valid license.")
+        ? t("doctor.referencesOffline", "Offline. Installed packs remain available. New packs need a connection and a valid license.")
         : errorMessage(err, "Could not refresh the references manifest."));
     } finally { setRefreshing(false); }
   };
@@ -67,7 +67,7 @@ export default function ReferenceLibrary() {
       <Banner
         tone="accent"
         icon="shield"
-        title={t("doctor.nonPrescribingTitle", "Sources inform explanations — Medora does not prescribe")}
+        title={t("doctor.nonPrescribingTitle", "Sources inform explanations. Medora does not prescribe.")}
         body={t("doctor.nonPrescribingBody", "Reference packs ground explanations and medication information. They never generate prescriptions or dose changes.")}
       />
 

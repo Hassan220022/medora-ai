@@ -61,7 +61,7 @@ export default function Security() {
 
   const wipeKeys = () => confirmAction(
     t("security.wipeKeysTitle", "Destroy vault keys?"),
-    t("security.wipeKeysBody", "Without the vault key, encrypted local records become permanently unreadable — equivalent to deleting them. Export first if you need a copy."),
+    t("security.wipeKeysBody", "Without the vault key, encrypted local records become permanently unreadable. This is equivalent to deleting them. Export first if you need a copy."),
     t("security.wipeKeys", "Destroy keys"),
     () => confirmAction(
       t("storage.wipeConfirmTitle", "Are you absolutely sure?"),
@@ -115,7 +115,7 @@ export default function Security() {
           title={t("security.biometrics", "Biometric unlock")}
           subtitle={biometric === null ? t("scanner.checkingPermission", "Checking…")
             : biometric ? t("security.biometricsOn", "Available on this device")
-            : t("security.biometricsOff", "Not available — device passcode fallback applies")}
+            : t("security.biometricsOff", "Not available. Device passcode fallback applies.")}
           right={<Badge label={biometric ? "On" : "Off"} tone={biometric ? "success" : "neutral"} />}
         />
         <ListItem
@@ -165,7 +165,7 @@ export default function Security() {
           </Text>
         </View>
         <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
-          {t("security.dangerBody", "Destroying keys deletes access to the encrypted vault. Key loss, biometric enrollment changes and uninstall behavior are part of the security model — there is no backdoor recovery.")}
+          {t("security.dangerBody", "Destroying keys deletes access to the encrypted vault. Key loss, biometric enrollment changes and uninstall behavior are part of the security model. There is no backdoor recovery.")}
         </Text>
         <Button label={t("security.wipeKeys", "Destroy keys and local data")} variant="danger" icon="trash"
           loading={busy === "wipe"} onPress={wipeKeys} />

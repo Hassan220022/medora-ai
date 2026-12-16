@@ -86,7 +86,7 @@ function LockGate({ children }: { children: React.ReactNode }) {
           <Image
             source={require("../assets/logo.png")}
             accessibilityIgnoresInvertColors
-            style={{ width: 64, height: 64, borderRadius: 20 }}
+            style={{ flexShrink: 0, width: 64, height: 64, borderRadius: 20 }}
           />
           <Badge
             label={demoFallback ? "Non-production vault" : "Encrypted local vault"}

@@ -99,7 +99,7 @@ export default function Language() {
                     color={isSelected ? theme.accent : muted ? theme.textMuted : theme.text}
                   />
                 </View>
-                <View style={{ flex: 1, gap: spacing[25] }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
                   <Text
                     style={{
                       ...textStyles.title3,

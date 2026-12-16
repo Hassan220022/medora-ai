@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Button, Card, EmptyState, HeroHeader, ListItem, Screen, SectionHeader,
   SegmentedControl, SkeletonCard,
 } from "../../src/ui/components";
@@ -91,14 +92,14 @@ export default function PatientContext() {
           <HeroHeader
             eyebrow={t("doctor.patientChart", "Patient chart")}
             title={p.displayName}
-            subtitle={t("doctor.contextSub", "Isolated scope — retrieval and AI context use this patient only.")}
+            subtitle={t("doctor.contextSub", "Isolated scope. Retrieval and AI context use this patient only.")}
             icon="user"
             tone="accent"
             badge={isActiveScope ? t("doctor.activePatientScope", "Active patient scope") : t("doctor.inactiveScope", "Not the active scope")}
             badgeTone={isActiveScope ? "success" : "neutral"}
             action={
               <View style={{
-                width: 48, height: 48, borderRadius: radius.full, backgroundColor: theme.surfaceMuted,
+                flexShrink: 0, width: 48, height: 48, borderRadius: radius.full, backgroundColor: theme.surfaceMuted,
                 alignItems: "center", justifyContent: "center",
               }}>
                 <Text style={{ ...textStyles.title2, color: theme.textMuted, fontFamily: fontFace.semibold }}>
@@ -114,10 +115,10 @@ export default function PatientContext() {
           />
 
           <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
-            <Badge label={`${(documents.data ?? []).length} ${t("tabs.records", "Records")}`} tone="accent" icon="document" />
-            <Badge label={`${confirmed.length} ${t("visitPrep.values", "confirmed values")}`} tone="accent" icon="lab" />
+            <Badge label={plural((documents.data ?? []).length, t("tabs.recordOne", "Record"), t("tabs.records", "Records"))} tone="accent" icon="document" />
+            <Badge label={plural(confirmed.length, t("visitPrep.valueOne", "confirmed value"), t("visitPrep.values", "confirmed values"))} tone="accent" icon="lab" />
             {pendingDrafts.length ? (
-              <Badge label={`${pendingDrafts.length} ${t("doctor.pendingReview", "drafts awaiting review")}`} tone="warning" icon="queue" />
+              <Badge label={plural(pendingDrafts.length, t("doctor.pendingOne", "draft awaiting review"), t("doctor.pendingReview", "drafts awaiting review"))} tone="warning" icon="queue" />
             ) : null}
             <Badge
               label={latestConsent
@@ -234,7 +235,7 @@ export default function PatientContext() {
             key={d.id}
             icon="document"
             title={d.title}
-            subtitle={`${documentKindLabel(d.kind)} · ${d.pageCount} ${t("records.pages", "page(s)")}`}
+            subtitle={`${documentKindLabel(d.kind)} · ${plural(d.pageCount, t("records.page", "page"), t("records.pages", "pages"))}`}
             meta={extractionStateLabel(d.extractionState)}
             badge={extractionStateLabel(d.extractionState)}
             badgeTone={d.extractionState === "confirmed" ? "success" : "warning"}
@@ -277,10 +278,10 @@ export default function PatientContext() {
             key={n.id}
             icon={n.kind === "report" ? "document" : "note"}
             iconTone={n.status === "approved" || n.status === "exported" ? "success" : "warning"}
-            title={`${titleCase(n.kind)} — ${titleCase(n.status)}`}
+            title={`${titleCase(n.kind)} · ${titleCase(n.status)}`}
             subtitle={String(n.body ?? "").slice(0, 120)}
             meta={formatDate(n.updatedAt)}
-            badge={n.status === "approved" || n.status === "exported" ? t("doctor.approved", "Approved") : t("doctor.aiDraftBadge", "AI draft — not official")}
+            badge={n.status === "approved" || n.status === "exported" ? t("doctor.approved", "Approved") : t("doctor.aiDraftBadge", "AI draft, not official")}
             badgeTone={n.status === "approved" || n.status === "exported" ? "success" : "warning"}
             onPress={() => router.push({
               pathname: n.kind === "report" ? "/(doctor)/report-editor" : "/(doctor)/soap-editor",

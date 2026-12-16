@@ -8,7 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { fontFace, textStyles } from "@medora/design-system";
 import {
-  Badge, Banner, Button, Card, EmptyState, ErrorState, IconButton, ListItem, MetricRow,
+  Banner, Button, Card, EmptyState, ErrorState, IconButton, ListItem, MetricRow,
   Screen, SectionHeader, TextField,
 } from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -54,7 +54,7 @@ export default function Medications() {
 
   const remove = (med: any) => confirmAction(
     t("medications.deleteTitle", "Remove medication?"),
-    t("medications.deleteBody", "This removes it from your local list only. It does not change any prescription — talk to your clinician before stopping any medicine."),
+    t("medications.deleteBody", "This removes it from your local list only. It does not change any prescription. Talk to your clinician before stopping any medicine."),
     t("common.delete", "Delete"),
     async () => {
       await repo.deleteMedication(med.id);
@@ -90,12 +90,12 @@ export default function Medications() {
   return (
     <Screen
       title={t("medications.title", "Medications")}
-      subtitle={t("medications.subtitle", "Your list, entered by you. Medora provides information from vetted references only — never dosing advice or prescribing.")}
+      subtitle={t("medications.subtitle", "Your list, entered by you. Medora provides information from vetted references only. Never dosing advice or prescribing.")}
     >
       <Banner
         tone="warning"
         icon="shield"
-        title={t("medications.infoOnly", "Information only — not medical advice")}
+        title={t("medications.infoOnly", "Information only, not medical advice")}
         body={t("medications.safetyBody", "Medora never prescribes, recommends dose changes or tells you to stop a medicine. Confirm any change with your clinician or pharmacist.")}
       />
 
@@ -160,7 +160,6 @@ export default function Medications() {
           </Text>
         ) : null}
         <Button label={t("medications.add", "Add to my list")} icon="plus" loading={busy} onPress={handleSubmit(add)} />
-        <Badge label={t("medications.infoOnly", "Information only — not medical advice")} tone="warning" />
       </Card>
     </Screen>
   );

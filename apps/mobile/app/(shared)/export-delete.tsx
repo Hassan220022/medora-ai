@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
 import { fontFace, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Button, Card, InlineAlert, Screen, SectionHeader, ToggleRow,
 } from "../../src/ui/components";
 import { Icon } from "../../src/ui/icons";
@@ -118,7 +119,7 @@ export default function ExportDelete() {
       <SectionHeader title={t("export.sectionExport", "Export your data")} icon="export" />
       <Card variant="accent" padding="lg">
         <Badge
-          label={`${(documents.data ?? []).length} ${t("tabs.records", "Documents")} · ${(observations.data ?? []).length} ${t("storage.values", "values")} · ${(medications.data ?? []).length} ${t("visitPrep.meds", "medications")}`}
+          label={`${plural((documents.data ?? []).length, t("tabs.documentOne", "Document"), t("tabs.records", "Documents"))} · ${plural((observations.data ?? []).length, t("storage.valueOne", "value"), t("storage.values", "values"))} · ${plural((medications.data ?? []).length, t("visitPrep.medOne", "medication"), t("visitPrep.meds", "medications"))}`}
           tone="accent"
           icon="document"
         />
@@ -132,7 +133,7 @@ export default function ExportDelete() {
 
       <ToggleRow
         title={t("summary.reviewed", "I reviewed this summary")}
-        subtitle={t("export.reviewedSub", "Required before export. The file contains health records — share only with people you trust, over channels you trust.")}
+        subtitle={t("export.reviewedSub", "Required before export. The file contains health records. Share only with people you trust, over channels you trust.")}
         value={reviewed}
         onValueChange={setReviewed}
         icon="checklist"

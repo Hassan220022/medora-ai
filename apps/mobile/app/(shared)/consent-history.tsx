@@ -78,7 +78,8 @@ export default function ConsentHistory() {
                 iconTone="neutral"
                 title={titleCase(event.action)}
                 subtitle={[titleCase(event.actorRole), event.entity].filter(Boolean).join(" · ")}
-                meta={formatDateTime(event.createdAt)}
+                meta={`${formatDateTime(event.createdAt)}${event.id ? ` · ${String(event.id)}` : ""}`}
+                selectableMeta
               />
             ))}
           </View>

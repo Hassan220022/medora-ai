@@ -161,7 +161,7 @@ export default function LabResults() {
   return (
     <Screen
       title={t("lab.title", "Lab results and trends")}
-      subtitle={t("lab.subtitle", "Confirmed values only. Flags compare against the range printed on your report — a deterministic check, not a diagnosis.")}
+      subtitle={t("lab.subtitle", "Confirmed values only. Flags compare against the range printed on your report. This is a deterministic check, not a diagnosis.")}
     >
       {observations.isError ? <ErrorState body={errorMessage(observations.error)} onRetry={() => observations.refetch()} />
         : observations.isLoading ? <LoadingRows rows={3} />

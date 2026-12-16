@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Button, Card, EmptyState, HeroHeader, ListItem, MetricRow, Screen,
   SectionHeader, SkeletonCard,
 } from "../../../src/ui/components";
@@ -62,9 +63,6 @@ export default function DoctorHome() {
         ]}
       />
 
-      {app.demoMode ? (
-        <Badge label="SYNTHETIC DEMO MODE" tone="warning" icon="warning" />
-      ) : null}
       <EngineBanner compact />
 
       <MetricRow
@@ -100,14 +98,14 @@ export default function DoctorHome() {
           accessibilityLabel={`${t("doctor.currentPatient", "Current patient")}: ${current.displayName}`}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[100] }}>
             <View style={{
-              width: 44, height: 44, borderRadius: radius.full, backgroundColor: theme.accentSoft,
+              flexShrink: 0, width: 44, height: 44, borderRadius: radius.full, backgroundColor: theme.accentSoft,
               alignItems: "center", justifyContent: "center",
             }}>
               <Text style={{ ...textStyles.title3, color: theme.accent, fontFamily: fontFace.semibold }}>
                 {initials(current.displayName)}
               </Text>
             </View>
-            <View style={{ flex: 1, gap: spacing[25] }}>
+            <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
               <Text style={{ ...textStyles.title3, color: theme.text, fontFamily: fontFace.medium }}>
                 {current.displayName}
               </Text>
@@ -161,9 +159,9 @@ export default function DoctorHome() {
             key={n.id}
             icon={n.kind === "report" ? "document" : "note"}
             iconTone="warning"
-            title={`${titleCase(n.kind)} — ${titleCase(n.status)}`}
+            title={`${titleCase(n.kind)} · ${titleCase(n.status)}`}
             subtitle={String(n.body ?? "").slice(0, 120)}
-            meta={`${formatDateTime(n.updatedAt)} · ${(n.sourceIds ?? []).length} ${t("chat.sources", "sources")}${n.modelRevision ? ` · ${n.modelRevision}` : ""}`}
+            meta={`${formatDateTime(n.updatedAt)} · ${plural((n.sourceIds ?? []).length, t("chat.sourceOne", "source"), t("chat.sources", "sources"))}${n.modelRevision ? ` · ${n.modelRevision}` : ""}`}
             badge={t("doctor.needsSignOff", "Needs sign-off")}
             badgeTone="warning"
             onPress={() => router.push({

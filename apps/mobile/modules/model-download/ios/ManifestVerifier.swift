@@ -42,7 +42,7 @@ enum ManifestVerifier {
   /// deliberately no debug bypass — sign test manifests with a local dev key
   /// and embed its public half in a local build instead. See README.
   static let embeddedReleasePublicKeyBase64 =
-    "REPLACE_BEFORE_RELEASE:embed-ed25519-release-public-key-in-native-verifiers"
+    "bJZ5aZkIrdNxfah9Ev06jLRWAa+HQFOBDEABbsxxtm0="
 
   static var isPlaceholderKey: Bool {
     embeddedReleasePublicKeyBase64.hasPrefix("REPLACE_BEFORE_RELEASE")

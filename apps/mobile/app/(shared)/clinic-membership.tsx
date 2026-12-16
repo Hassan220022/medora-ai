@@ -38,7 +38,7 @@ export default function ClinicMembership() {
       detail: clinicCode.trim() ? `Clinic code provided locally: ${clinicCode.trim()}` : "Interested in clinic membership",
       createdAt: nowIso(),
     }).catch(() => undefined);
-    setNotice(t("clinic.recorded", "Interest recorded locally. Clinic teams unlock after organization governance approval — no data was sent."));
+    setNotice(t("clinic.recorded", "Interest recorded locally. Clinic teams unlock after organization governance approval. No data was sent."));
     setClinicCode("");
   };
 

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Banner, Button, Card, EmptyState, HeroHeader, ListItem, MetricRow, Screen, SectionHeader,
 } from "../../../src/ui/components";
 import { Icon, type IconName } from "../../../src/ui/icons";
@@ -29,7 +30,7 @@ function QuickAction(props: {
       style={{ flexBasis: "46%", flexGrow: 1 }}
     >
       <View style={{
-        width: 40, height: 40, borderRadius: radius.md,
+        flexShrink: 0, width: 40, height: 40, borderRadius: radius.md,
         backgroundColor: highlight ? theme.surface : theme.accentSoft,
         alignItems: "center", justifyContent: "center",
       }}>
@@ -100,13 +101,13 @@ export default function PatientHome() {
       <MetricRow items={[
         {
           label: t("home.metricDocuments", "Documents"),
-          value: docsLoading ? "—" : (documents.data ?? []).length,
+          value: docsLoading ? "..." : (documents.data ?? []).length,
           icon: "document",
           onPress: () => router.push("/(patient)/records" as any),
         },
         {
           label: t("home.metricValues", "Lab values"),
-          value: obsLoading ? "—" : confirmed.length,
+          value: obsLoading ? "..." : confirmed.length,
           hint: flagged.length
             ? `${flagged.length} ${t("home.metricFlagged", "outside printed range")}`
             : t("home.metricConfirmed", "Confirmed by you"),
@@ -118,13 +119,13 @@ export default function PatientHome() {
       <MetricRow items={[
         {
           label: t("home.metricMedications", "Medications"),
-          value: medsLoading ? "—" : (medications.data ?? []).length,
+          value: medsLoading ? "..." : (medications.data ?? []).length,
           icon: "pill",
           onPress: () => router.push("/(patient)/medications" as any),
         },
         {
           label: t("home.metricConversations", "Conversations"),
-          value: convsLoading ? "—" : (conversations.data ?? []).length,
+          value: convsLoading ? "..." : (conversations.data ?? []).length,
           icon: "chat",
           onPress: () => router.push("/(patient)/conversations" as any),
         },
@@ -182,7 +183,7 @@ export default function PatientHome() {
           tone="warning"
           icon="lab"
           title={t("home.flagged", "Values outside printed range")}
-          body={`${flagged.length} ${t("home.flaggedBody", "confirmed value(s) fall outside the range printed on the report. This is a deterministic check, not a diagnosis — discuss with your clinician.")}`}
+          body={`${plural(flagged.length, t("home.flaggedOne", "confirmed value falls outside the range printed on the report."), t("home.flaggedMany", "confirmed values fall outside the range printed on the report."))} ${t("home.flaggedNote", "This is a deterministic check, not a diagnosis. Discuss it with your clinician.")}`}
           actionLabel={t("home.openLabResults", "Open lab results")}
           onAction={() => router.push("/(patient)/lab-results" as any)}
         />

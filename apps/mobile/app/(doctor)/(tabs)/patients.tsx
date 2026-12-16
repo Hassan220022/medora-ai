@@ -89,7 +89,7 @@ export default function Patients() {
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[100] }}>
                 <View style={{
-                  width: 44, height: 44, borderRadius: radius.full,
+                  flexShrink: 0, width: 44, height: 44, borderRadius: radius.full,
                   backgroundColor: active ? theme.surface : theme.surfaceMuted,
                   alignItems: "center", justifyContent: "center",
                   borderWidth: 1, borderColor: active ? theme.accent : theme.border,
@@ -98,7 +98,7 @@ export default function Patients() {
                     {initials(p.displayName)}
                   </Text>
                 </View>
-                <View style={{ flex: 1, gap: spacing[25] }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
                   <Text style={{ ...textStyles.title3, color: theme.text, fontFamily: fontFace.medium }}>
                     {p.displayName}
                   </Text>

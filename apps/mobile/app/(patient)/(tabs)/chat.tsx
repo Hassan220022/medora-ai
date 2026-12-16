@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -27,6 +27,16 @@ export default function Chat() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<AiResult | null>(null);
   const scrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  // The iOS 26 Liquid Glass tab bar floats over content. While the keyboard is
+  // closed the composer needs clearance above it; when the keyboard is open the
+  // KeyboardAvoidingView already lifts the composer, so the extra pad is dropped.
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener("keyboardWillShow", () => setKeyboardVisible(true));
+    const hide = Keyboard.addListener("keyboardWillHide", () => setKeyboardVisible(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  const tabBarClearance = Platform.OS === "ios" && !keyboardVisible ? spacing[800] : 0;
 
   const messages = useQuery({
     queryKey: ["messages", conversationId],
@@ -132,7 +142,7 @@ export default function Chat() {
                 <EmptyState
                   icon="sparkle"
                   title={t("chat.emptyTitle", "Ask about your reports")}
-                  body={t("chat.emptyBody", "For example: “Explain my latest lab report in plain language” or “What questions should I ask at my next visit?” If you may be having an emergency, contact emergency services instead.")}
+                  body={t("chat.emptyBody", "For example: \"Explain my latest lab report in plain language\" or \"What questions should I ask at my next visit?\" If you may be having an emergency, contact emergency services instead.")}
                 />
                 <View style={{ gap: spacing[75] }}>
                   <Text style={{ ...textStyles.caption4, color: theme.textMuted, fontFamily: fontFace.medium, letterSpacing: 0.6, textTransform: "uppercase" }}>
@@ -176,7 +186,7 @@ export default function Chat() {
           ) : null}
         </ScrollView>
 
-        <View style={{ gap: spacing[75] }}>
+        <View style={{ gap: spacing[75], paddingBottom: tabBarClearance }}>
           {sendError ? <Banner tone="danger" body={sendError} /> : null}
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing[75] }}>
             <View style={{ flex: 1 }}>

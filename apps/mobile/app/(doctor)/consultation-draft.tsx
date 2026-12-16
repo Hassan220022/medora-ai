@@ -9,6 +9,7 @@ import { z } from "zod";
 import { POLICY_VERSION } from "@medora/medical-policy";
 import { fontFace, spacing, textStyles } from "@medora/design-system";
 import {
+  plural,
   Badge, Banner, Button, Card, Screen, SectionHeader, SegmentedControl, TextField,
 } from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -98,7 +99,7 @@ export default function ConsultationDraft() {
           />
           {hasDraft ? (
             <Button
-              label={savedId ? t("doctor.draftSaved", "Draft saved — awaiting your review") : t("doctor.saveDraft", "Save as draft")}
+              label={savedId ? t("doctor.draftSaved", "Draft saved, awaiting your review") : t("doctor.saveDraft", "Save as draft")}
               variant="secondary"
               icon={savedId ? "check-circle" : "download"}
               disabled={!!savedId}
@@ -110,7 +111,7 @@ export default function ConsultationDraft() {
     >
       <SectionHeader
         title={t("doctor.draftKind", "Draft type")}
-        subtitle={`${confirmed.length} ${t("visitPrep.values", "confirmed values")} · ${t("doctor.scope", "Scope")}: ${current?.displayName ?? t("doctor.noActivePatient", "No active patient")}`}
+        subtitle={`${plural(confirmed.length, t("visitPrep.valueOne", "confirmed value"), t("visitPrep.values", "confirmed values"))} · ${t("doctor.scope", "Scope")}: ${current?.displayName ?? t("doctor.noActivePatient", "No active patient")}`}
       />
       <SegmentedControl<DraftKind>
         accessibilityLabel={t("doctor.draftKind", "Draft type")}
@@ -152,7 +153,7 @@ export default function ConsultationDraft() {
         <Banner
           tone="warning"
           icon="shield"
-          title={t("doctor.aiDraftProvenance", "AI-generated draft — requires clinician review")}
+          title={t("doctor.aiDraftProvenance", "AI-generated draft. Requires clinician review.")}
           body={t("doctor.aiDraftProvenanceBody", "This is not an official record. Edit it, verify every claim against its source, then sign approval before export.")}
         />
       ) : null}
@@ -181,7 +182,7 @@ export default function ConsultationDraft() {
             <Banner
               tone="warning"
               icon="clock"
-              title={t("doctor.draftSaved", "Draft saved — awaiting your review")}
+              title={t("doctor.draftSaved", "Draft saved, awaiting your review")}
               body={t("doctor.draftSavedBody", "Nothing is exported until you edit and approve the note.")}
             />
           ) : null}

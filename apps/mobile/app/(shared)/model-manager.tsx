@@ -238,7 +238,7 @@ export default function ModelManager() {
         ] : [t("capability.unknownBody", "Device capabilities could not be reported in this build.")]}
       />
 
-      <EngineBanner compact />
+      <EngineBanner compact hideAction />
 
       <Card padding="lg">
         <SectionHeader
@@ -350,7 +350,7 @@ export default function ModelManager() {
             label={progress ? `${formatBytes(progress.receivedBytes)} of ${formatBytes(progress.totalBytes)}` : undefined}
           />
           <Badge
-            label={t("model.pausedBadge", "Paused — verified chunks kept")}
+            label={t("model.pausedBadge", "Paused, verified chunks kept")}
             tone="warning"
             icon="clock"
           />
@@ -390,14 +390,14 @@ export default function ModelManager() {
           return (
             <Card key={inst.modelId} padding="lg">
               <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
-                <View style={{ flex: 1, gap: spacing[25] }}>
-                  <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: fontFace.semibold }}>
+                <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
+                  <Text selectable style={{ ...textStyles.title2, color: theme.text, fontFamily: fontFace.semibold }}>
                     {inst.modelId}
                   </Text>
                   <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
                     {`Revision ${inst.revision} · ${formatBytes(inst.bytes)} · ${formatDate(inst.installedAt)}`}
                   </Text>
-                  <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
+                  <Text selectable style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
                     {`SHA-256 ${sha.slice(0, 16)}… · ${engineStateLabel(inst.state)}`}
                   </Text>
                 </View>
