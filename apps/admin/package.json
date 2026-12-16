@@ -1,1 +1,32 @@
-{"dependencies":{"@medora/contracts":"workspace:*","@medora/design-system":"workspace:*","@medora/medical-policy":"workspace:*","jose":"^6.1.0","next":"^16.0.0","react":"^19.2.0","react-dom":"^19.2.0","zod":"^4.1.12"},"devDependencies":{"@types/node":"^22.0.0","@types/react":"^19.0.0","@types/react-dom":"^19.0.0","eslint":"^9.0.0","eslint-config-next":"^16.0.0","typescript":"~5.9.2","vitest":"^3.2.0"},"name":"@medora/admin","private":true,"scripts":{"build":"next build","dev":"next dev --port 3100","lint":"eslint .","start":"next start --port 3100","test":"vitest run","typecheck":"tsc --noEmit"},"version":"0.1.0"}
+{
+  "dependencies": {
+    "@medora/contracts": "workspace:*",
+    "@medora/design-system": "workspace:*",
+    "@medora/medical-policy": "workspace:*",
+    "jose": "^6.1.0",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.0.0",
+    "typescript": "~6.0.3",
+    "vitest": "^3.2.0"
+  },
+  "name": "@medora/admin",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev --port 3100",
+    "lint": "eslint .",
+    "start": "next start --port 3100",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "version": "0.1.0"
+}
