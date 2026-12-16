@@ -1,15 +1,50 @@
 import * as SecureStore from "expo-secure-store";
 
+import { getSessionPointerDatabase } from "../db/database";
 import { PREFS_STORAGE_KEY, useAppStore } from "../state/store";
+
+jest.mock("../db/database", () => ({
+  getSessionPointerDatabase: jest.fn(),
+}));
 
 const secureStoreMap = (
   SecureStore as unknown as { __store: Map<string, string> }
 ).__store;
 
+const pointerState: {
+  row: {
+    role: string;
+    profile_id: string | null;
+    patient_scope_id: string | null;
+  } | null;
+} = { row: null };
+
+const pointerDb = {
+  execAsync: jest.fn(async () => undefined),
+  runAsync: jest.fn(
+    async (sql: string, params?: (string | number | null)[]) => {
+      if (sql.includes("INSERT INTO session_pointers") && params) {
+        pointerState.row = {
+          role: String(params[0]),
+          profile_id: params[1] === null ? null : String(params[1]),
+          patient_scope_id: params[2] === null ? null : String(params[2]),
+        };
+      }
+      return { lastInsertRowId: 1, changes: 1 };
+    },
+  ),
+  getAllAsync: jest.fn(async () => []),
+  getFirstAsync: jest.fn(async () => pointerState.row),
+  withTransactionAsync: jest.fn(async (task: () => Promise<void>) => task()),
+  closeAsync: jest.fn(async () => undefined),
+};
+
 const flushAsync = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   secureStoreMap.clear();
+  pointerState.row = null;
+  (getSessionPointerDatabase as jest.Mock).mockResolvedValue(pointerDb);
   useAppStore.setState({
     role: "guest",
     profileId: null,
@@ -141,5 +176,63 @@ describe("persistence (non-PHI prefs only)", () => {
     secureStoreMap.set(PREFS_STORAGE_KEY, "{not json");
     await expect(useAppStore.getState().hydrate()).resolves.toBeUndefined();
     expect(useAppStore.getState().hydrated).toBe(true);
+  });
+});
+
+describe("encrypted session pointers (role / profileId / patientScopeId)", () => {
+  it("persists pointers in the encrypted DB, not SecureStore", async () => {
+    const s = useAppStore.getState();
+    s.setRole("patient");
+    s.setProfileId("patient-1234");
+    s.setPatientScopeId("scope-1234");
+    await flushAsync();
+    await flushAsync();
+
+    expect(pointerState.row).toEqual({
+      role: "patient",
+      profile_id: "patient-1234",
+      patient_scope_id: "scope-1234",
+    });
+    const raw = secureStoreMap.get(PREFS_STORAGE_KEY) ?? "";
+    expect(raw).not.toContain("patient-1234");
+    expect(raw).not.toContain("scope-1234");
+  });
+
+  it("hydrate restores pointers before the app selects a vault", async () => {
+    pointerState.row = {
+      role: "clinician",
+      profile_id: "profile-9",
+      patient_scope_id: "scope-9",
+    };
+    await useAppStore.getState().hydrate();
+    const s = useAppStore.getState();
+    expect(s.hydrated).toBe(true);
+    expect(s.role).toBe("clinician");
+    expect(s.profileId).toBe("profile-9");
+    expect(s.patientScopeId).toBe("scope-9");
+  });
+
+  it("resetSession clears persisted pointers to guest", async () => {
+    pointerState.row = {
+      role: "patient",
+      profile_id: "profile-1",
+      patient_scope_id: "scope-1",
+    };
+    useAppStore.getState().resetSession();
+    await flushAsync();
+    await flushAsync();
+    expect(pointerState.row).toEqual({
+      role: "guest",
+      profile_id: null,
+      patient_scope_id: null,
+    });
+  });
+
+  it("hydrate tolerates an unavailable encrypted DB", async () => {
+    (getSessionPointerDatabase as jest.Mock).mockResolvedValue(null);
+    await useAppStore.getState().hydrate();
+    const s = useAppStore.getState();
+    expect(s.hydrated).toBe(true);
+    expect(s.role).toBe("guest");
   });
 });

@@ -91,7 +91,7 @@ function optionalRequire<T>(load: () => unknown): T | null {
 
 /** Legacy single-database name from the JS-key era; deleted on wipe, never opened. */
 const LEGACY_DB_NAME = "medora.db";
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /** Per-vault database file: separate vaults never share a DB or key. */
 export function databaseNameForVault(vaultId: string): string {
@@ -167,11 +167,24 @@ export async function getDatabase(): Promise<SQLiteDatabase | null> {
   if (dbInstance && openVaultId === getActiveVaultId()) return dbInstance;
   if (dbInstance) await closeDatabase(); // active vault switched: reopen per-vault DB
   if (!dbPromise) {
-    dbPromise = openDatabase().catch((error: unknown) => {
-      const code = (error as { code?: unknown })?.code;
-      lastDatabaseErrorCode = typeof code === "string" ? code : "unknown";
-      return null;
-    });
+    const vaultId = getActiveVaultId();
+    dbPromise = openDatabaseForVault(vaultId, (code) => {
+      lastDatabaseErrorCode = code;
+    })
+      .then((db) => {
+        sqlCipherActive = db !== null;
+        if (db) {
+          openVaultId = vaultId;
+          lastDatabaseErrorCode = null;
+        }
+        return db;
+      })
+      .catch((error: unknown) => {
+        const code = (error as { code?: unknown })?.code;
+        lastDatabaseErrorCode = typeof code === "string" ? code : "unknown";
+        sqlCipherActive = false;
+        return null;
+      });
   }
   dbInstance = await dbPromise;
   if (!dbInstance) {
@@ -181,28 +194,36 @@ export async function getDatabase(): Promise<SQLiteDatabase | null> {
   return dbInstance;
 }
 
-async function openDatabase(): Promise<SQLiteDatabase | null> {
+/**
+ * Open a SQLCipher-verified connection to ``vaultId`` and run migrations.
+ * Does not touch the active-vault globals (dbInstance/openVaultId/flags);
+ * callers decide what state to update. Errors are reported through
+ * ``onError`` (active path) or thrown with a typed code.
+ */
+async function openDatabaseForVault(
+  vaultId: VaultId,
+  onError: (code: string) => void,
+): Promise<SQLiteDatabase | null> {
   // NON-PRODUCTION fallback: never open plain SQLite for real records.
   if (!isNativeVaultAvailable()) {
-    lastDatabaseErrorCode = "unsupported";
+    onError("unsupported");
     return null;
   }
   const sqlite = optionalRequire<SQLiteModule>(() => require("expo-sqlite"));
   if (!sqlite || typeof sqlite.openDatabaseAsync !== "function") {
-    lastDatabaseErrorCode = "unsupported";
+    onError("unsupported");
     return null;
   }
 
-  const vaultId = getActiveVaultId();
   // Biometric gate first, then the single raw-key reveal. Held in this
   // local variable only; dropped immediately after PRAGMA key. A denied
-  // gate throws a typed SecureVaultError, caught by getDatabase().
+  // gate throws a typed SecureVaultError, caught by the caller.
   let key: string | null = await acquireDatabaseKeyForSqlCipher(
     "Unlock Medora to open your encrypted records",
     vaultId,
   );
   if (!key) {
-    lastDatabaseErrorCode = "unsupported";
+    onError("unsupported");
     return null;
   }
 
@@ -216,17 +237,18 @@ async function openDatabase(): Promise<SQLiteDatabase | null> {
     key = null; // drop the only JS reference; never persisted or logged
   }
 
+  let cipherOk = false;
   try {
     const row = await db.getFirstAsync<Record<string, unknown>>("PRAGMA cipher_version;");
     const value = row ? Object.values(row)[0] : null;
-    sqlCipherActive = typeof value === "string" && value.length > 0;
+    cipherOk = typeof value === "string" && value.length > 0;
   } catch {
-    sqlCipherActive = false;
+    cipherOk = false;
   }
-  if (!sqlCipherActive) {
+  if (!cipherOk) {
     // Plain-SQLite build: fail closed rather than store real records
     // unencrypted. Repositories stay on the synthetic-only memory fallback.
-    lastDatabaseErrorCode = "sqlcipher_unavailable";
+    onError("sqlcipher_unavailable");
     try { await db.closeAsync(); } catch { /* already closed */ }
     return null;
   }
@@ -238,10 +260,68 @@ async function openDatabase(): Promise<SQLiteDatabase | null> {
     /* WAL unsupported on some platforms; default journal is acceptable */
   }
   await runMigrations(db);
-  openVaultId = vaultId;
-  lastDatabaseErrorCode = null;
   return db;
 }
+
+/* ------------------------------------------------------------------ */
+/* Fixed bootstrap vault for non-PHI session pointers                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Non-PHI session pointers (role, profileId, patientScopeId) must be
+ * readable before the active vault is known on cold start, so they live in
+ * the default "guest" vault database (SQLCipher, per-device key). This
+ * handle is independent of active-vault switching and is closed on app
+ * lock / wipe.
+ */
+const POINTER_VAULT_ID: VaultId = "guest";
+let pointerDb: SQLiteDatabase | null = null;
+let pointerDbPromise: Promise<SQLiteDatabase | null> | null = null;
+
+export async function getSessionPointerDatabase(): Promise<SQLiteDatabase | null> {
+  if (isLocked()) return null;
+  if (pointerDb) return pointerDb;
+  if (!pointerDbPromise) {
+    const previousFts = fts5Active;
+    pointerDbPromise = openDatabaseForVault(POINTER_VAULT_ID, () => {})
+      .then((db) => {
+        fts5Active = previousFts;
+        return db;
+      })
+      .catch(() => {
+        fts5Active = previousFts;
+        return null;
+      })
+      .finally(() => {
+        pointerDbPromise = null;
+      });
+  }
+  pointerDb = await pointerDbPromise;
+  return pointerDb;
+}
+
+async function closeSessionPointerDatabase(): Promise<void> {
+  const db = pointerDb;
+  pointerDb = null;
+  pointerDbPromise = null;
+  if (db) {
+    try {
+      await db.closeAsync();
+    } catch {
+      /* already closed */
+    }
+  }
+}
+
+const SCHEMA_V2 = `
+CREATE TABLE IF NOT EXISTS session_pointers (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  role TEXT NOT NULL,
+  profile_id TEXT,
+  patient_scope_id TEXT,
+  updated_at TEXT NOT NULL
+);
+`;
 
 const SCHEMA_V1 = `
 CREATE TABLE IF NOT EXISTS profiles (
@@ -460,6 +540,9 @@ export async function runMigrations(db: SQLiteDatabase): Promise<void> {
     if (currentVersion < 1) {
       await db.execAsync(SCHEMA_V1);
     }
+    if (currentVersion < 2) {
+      await db.execAsync(SCHEMA_V2);
+    }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
   });
 
@@ -507,12 +590,25 @@ export async function closeDatabase(): Promise<void> {
  */
 export async function deleteAllLocalData(): Promise<void> {
   const vaultId = getActiveVaultId();
+  const pointers = pointerDb ?? (await getSessionPointerDatabase());
+  if (pointers) {
+    try {
+      await pointers.runAsync("DELETE FROM session_pointers;");
+    } catch {
+      /* table/file may not exist */
+    }
+  }
   await closeDatabase();
+  await closeSessionPointerDatabase();
   clearMemoryStore();
   await vaultClearAll({ vaultId });
   const sqlite = optionalRequire<SQLiteModule>(() => require("expo-sqlite"));
   if (sqlite && typeof sqlite.deleteDatabaseAsync === "function") {
-    for (const name of [databaseNameForVault(vaultId), LEGACY_DB_NAME]) {
+    for (const name of [
+      databaseNameForVault(vaultId),
+      databaseNameForVault(POINTER_VAULT_ID),
+      LEGACY_DB_NAME,
+    ]) {
       try {
         await sqlite.deleteDatabaseAsync(name);
       } catch {
@@ -618,4 +714,5 @@ export function clearMemoryStore(): void {
 // + a fresh revealDatabaseKeyForSqlCipher.
 onAppLock(() => {
   void closeDatabase();
+  void closeSessionPointerDatabase();
 });
