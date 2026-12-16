@@ -22,6 +22,7 @@ import { randomUuid } from "../security/keys";
 import {
   isSyntheticDemoContext,
   NonProductionFallbackError,
+  VaultUnavailableError,
   withSyntheticDemoData,
 } from "../security/nativeVault";
 import { sha256HexSync } from "../security/sha256";
@@ -1253,10 +1254,51 @@ async function assertWriteAllowed(method: string, args: unknown[]): Promise<void
   // Opening the database runs the biometric gate + SQLCipher proof; only a
   // proven encrypted database may accept real records.
   await getDatabase();
-  if (getDatabaseStatus().canStoreRealRecords) return;
+  const status = getDatabaseStatus();
+  if (status.canStoreRealRecords) return;
+  if (status.vault.mode === "native") {
+    // The native encrypted vault IS present; report the real reason the
+    // encrypted database could not open instead of claiming a non-production
+    // fallback build.
+    throw new VaultUnavailableError(
+      status.errorCode ?? "unknown",
+      describeNativeUnavailable(method, status.errorCode, status.message),
+    );
+  }
   throw new NonProductionFallbackError(
     `NON-PRODUCTION fallback: refusing to store a real record via ${method} because the encrypted native vault database is unavailable in this build. Only synthetic demo data is allowed here.`,
   );
+}
+
+/** Honest, user-actionable message for a native vault that failed to open. */
+function describeNativeUnavailable(
+  method: string,
+  errorCode: string | null,
+  fallbackMessage: string,
+): string {
+  const prefix = `Cannot save records (${method}): `;
+  switch (errorCode) {
+    case "biometric_not_enrolled":
+      return (
+        prefix +
+        "biometric unlock is required for this vault, but biometrics are not enrolled on this device. Enroll Face ID/Touch ID in device Settings, or wipe local data to start fresh."
+      );
+    case "biometric_denied":
+    case "cancelled":
+      return prefix + "vault unlock was cancelled. Unlock Medora to save records.";
+    case "biometric_unavailable":
+      return prefix + "biometric unlock is unavailable on this device. Unlock Medora to save records.";
+    case "biometric_lockout":
+      return prefix + "biometric authentication is locked out. Unlock your device passcode and try again.";
+    case "enrollment_changed":
+      return prefix + "biometric enrollment changed, so the vault key was invalidated. Wipe local data to start fresh.";
+    case "sqlcipher_unavailable":
+      return prefix + "the encrypted SQLCipher database engine is unavailable in this build.";
+    case "unsupported":
+      return prefix + "the encrypted local database engine is unavailable in this build.";
+    default:
+      return prefix + fallbackMessage + (errorCode ? ` (code: ${errorCode})` : "");
+  }
 }
 
 export const repositories: typeof rawRepositories = new Proxy(rawRepositories, {
