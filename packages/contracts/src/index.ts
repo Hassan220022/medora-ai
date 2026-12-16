@@ -194,7 +194,7 @@ export const ModelManifestSchema = z.object({
   supportedFeatures: z.array(z.enum(["text", "vision", "audio", "tool_calling"])),
   signedAt: z.string().datetime(), signature: z.string(),
   signatureAlgorithm: z.enum(["ed25519"]).default("ed25519"),
-  keyId: z.string().min(1), // enables signing-key rotation without an app update
+  keyId: z.string().min(1).default("embedded-release-v1"), // enables signing-key rotation without an app update
   hardwareVariants: z.array(z.object({
     variantId: z.string(), backend: z.enum(["cpu", "gpu", "tpu"]),
     minRamBytes: z.number().int().positive(),
