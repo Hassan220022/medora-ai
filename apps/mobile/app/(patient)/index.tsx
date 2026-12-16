@@ -1,10 +1,11 @@
 import React, { useMemo } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
-import { spacing, textStyles } from "@medora/design-system";
+import { minTouchTarget, radius, spacing, textStyles } from "@medora/design-system";
 import { Badge, Button, Card, EmptyState, ListRow, Screen, SectionTitle } from "../../src/ui/components";
+import { Icon, type IconName } from "../../src/ui/icons";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { useApp, useDocuments, useEncounters, useObservations, usePatientScope } from "../../src/features/hooks";
 import { DemoSeedButton, EngineBanner, LoadingRows } from "../../src/features/common";
@@ -34,13 +35,41 @@ export default function PatientHome() {
         : t("home.subtitle", "Explain reports, prepare visits, keep records organized.")}>
       {app.demoMode ? <Badge label="SYNTHETIC DEMO MODE" tone="warning" /> : null}
       <EngineBanner compact />
-      <View style={{ flexDirection: "row", gap: spacing[100], flexWrap: "wrap" }}>
-        <Button label={t("home.scan", "Scan a report")} onPress={() => router.push("/(patient)/scanner" as any)} style={{ flexGrow: 1 }} />
-        <Button label={t("home.ask", "Ask Medora")} variant="secondary" onPress={() => router.push("/(patient)/chat" as any)} style={{ flexGrow: 1 }} />
-      </View>
-      <View style={{ flexDirection: "row", gap: spacing[100], flexWrap: "wrap" }}>
-        <Button label={t("home.visitPrep", "Prepare a visit")} variant="secondary" onPress={() => router.push("/(patient)/visit-prep" as any)} style={{ flexGrow: 1 }} />
-        <Button label={t("home.timeline", "Timeline")} variant="secondary" onPress={() => router.push("/(patient)/timeline" as any)} style={{ flexGrow: 1 }} />
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing[100] }}>
+        {([
+          { label: t("home.scan", "Scan a report"), icon: "camera" as IconName, route: "/(patient)/scanner", primary: true },
+          { label: t("home.ask", "Ask Medora"), icon: "chat" as IconName, route: "/(patient)/chat" },
+          { label: t("home.visitPrep", "Prepare a visit"), icon: "calendar" as IconName, route: "/(patient)/visit-prep" },
+          { label: t("home.timeline", "Timeline"), icon: "clock" as IconName, route: "/(patient)/timeline" },
+        ]).map((item) => (
+          <Pressable
+            key={item.route}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            onPress={() => router.push(item.route as any)}
+            style={({ pressed }) => ({
+              flexBasis: "47%",
+              flexGrow: 1,
+              minHeight: minTouchTarget + 24,
+              borderRadius: radius.lg,
+              padding: spacing[200],
+              gap: spacing[100],
+              backgroundColor: item.primary ? theme.accent : theme.surface,
+              borderWidth: item.primary ? 0 : 1,
+              borderColor: theme.border,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Icon name={item.icon} size={22} color={item.primary ? theme.onAccent : theme.accent} />
+            <Text style={{
+              ...textStyles.title4,
+              color: item.primary ? theme.onAccent : theme.text,
+              fontFamily: "Manrope_600SemiBold",
+            }}>
+              {item.label}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
       {needsConfirmation.length ? (

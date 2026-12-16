@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as DocumentPicker from "expo-document-picker";
@@ -106,9 +106,9 @@ export default function Scanner() {
   return (
     <Screen title={t("scanner.title", "Scan or import")}
       subtitle={t("scanner.subtitle", "Files are checked, copied into the encrypted vault, and extracted on-device. You confirm every value before any explanation.")}>
-      <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: spacing[75], alignItems: "center" }}>
         {KINDS.map((k) => <Chip key={k} label={documentKindLabel(k)} selected={kind === k} onPress={() => setKind(k)} />)}
-      </View>
+      </ScrollView>
 
       {!permission ? (
         <Card><Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>

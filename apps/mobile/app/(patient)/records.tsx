@@ -2,8 +2,9 @@ import React, { useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
-import { spacing } from "@medora/design-system";
+import { Pressable, ScrollView, Text } from "react-native";
+import { minTouchTarget, spacing, textStyles } from "@medora/design-system";
+import { useTheme } from "../../src/theme/ThemeProvider";
 import { Button, Chip, EmptyState, ErrorState, ListRow, Screen, TextField } from "../../src/ui/components";
 import { repo, useDocuments, usePatientScope } from "../../src/features/hooks";
 import { confirmAction, LoadingRows } from "../../src/features/common";
@@ -14,6 +15,7 @@ const KINDS = ["all", "lab_report", "medical_letter", "prescription", "imaging_r
 export default function Records() {
   const router = useRouter();
   const { t } = useTranslation();
+  const { theme } = useTheme();
   const { scopeId } = usePatientScope();
   const documents = useDocuments(scopeId);
   const queryClient = useQueryClient();
@@ -47,12 +49,12 @@ export default function Records() {
       subtitle={t("records.subtitle", "Stored encrypted on this device. Values are explained only after you confirm them.")}>
       <TextField label={t("records.search", "Search records")} value={query} onChangeText={setQuery}
         placeholder={t("records.searchPlaceholder", "Search documents, values, messages, references")} autoCapitalize="none" />
-      <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: spacing[75], alignItems: "center" }}>
         {KINDS.map((k) => (
           <Chip key={k} label={k === "all" ? t("records.all", "All") : documentKindLabel(k)}
             selected={kind === k} onPress={() => setKind(k)} />
         ))}
-      </View>
+      </ScrollView>
       <Button label={t("records.add", "Scan or import a document")} onPress={() => router.push("/(patient)/scanner" as any)} />
       {documents.isError ? <ErrorState body={errorMessage(documents.error)} onRetry={() => documents.refetch()} />
         : documents.isLoading || search.isFetching ? <LoadingRows rows={3} />
@@ -65,7 +67,12 @@ export default function Records() {
             subtitle={`${documentKindLabel(d.kind)} · ${d.pageCount} ${t("records.pages", "page(s)")} · ${formatDate(d.importedAt)}`}
             meta={extractionStateLabel(d.extractionState)}
             onPress={() => router.push({ pathname: "/(patient)/document-preview", params: { id: d.id } } as any)}
-            right={<Button label={t("common.delete", "Delete")} variant="ghost" onPress={() => remove(d)} />} />
+            right={
+              <Pressable accessibilityRole="button" accessibilityLabel={t("common.delete", "Delete")} onPress={() => remove(d)}
+                style={{ minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: spacing[75] }}>
+                <Text style={{ ...textStyles.body5, color: theme.danger, fontFamily: "Manrope_500Medium" }}>{t("common.delete", "Delete")}</Text>
+              </Pressable>
+            } />
         ))}
       {query.trim().length >= 2 && search.data ? (
         <ListRow title={t("records.searchSummary", "Search results")}

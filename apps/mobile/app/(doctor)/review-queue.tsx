@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Badge, Button, Chip, EmptyState, ErrorState, ListRow, Screen } from "../../src/ui/components";
-import { View } from "react-native";
+import { ScrollView } from "react-native";
 import { spacing } from "@medora/design-system";
 import { repo, useApp, useNotes, usePatientScope } from "../../src/features/hooks";
 import { confirmAction, LoadingRows } from "../../src/features/common";
@@ -41,12 +41,12 @@ export default function ReviewQueue() {
   return (
     <Screen title={t("doctor.reviewQueue", "Review queue")}
       subtitle={`${current ? `${current.displayName} · ` : ""}${t("doctor.reviewSub", "AI drafts stay drafts until you edit and approve them.")}`}>
-      <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: spacing[75], alignItems: "center" }}>
         {FILTERS.map((f) => (
           <Chip key={f} label={f === "all" ? t("records.all", "All") : titleCase(f)}
             selected={filter === f} onPress={() => setFilter(f)} />
         ))}
-      </View>
+      </ScrollView>
       {notes.isError ? <ErrorState body={errorMessage(notes.error)} onRetry={() => notes.refetch()} />
         : notes.isLoading ? <LoadingRows rows={3} />
         : visible.length === 0 ? (

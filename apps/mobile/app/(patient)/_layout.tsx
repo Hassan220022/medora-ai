@@ -1,33 +1,31 @@
 import React from "react";
-import { Text } from "react-native";
 import { Tabs } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../src/theme/ThemeProvider";
-
-function TabGlyph({ glyph, color }: { glyph: string; color: string }) {
-  return <Text style={{ color, fontSize: 18, lineHeight: 22, fontFamily: "Manrope_600SemiBold" }}>{glyph}</Text>;
-}
+import { Icon, type IconName } from "../../src/ui/icons";
 
 export default function PatientLayout() {
   const { theme } = useTheme();
   const { t } = useTranslation();
-  const tab = (title: string, glyph: string) => ({
+  const tab = (title: string, icon: IconName) => ({
     title,
-    tabBarIcon: ({ color }: { color: unknown }) => <TabGlyph glyph={glyph} color={typeof color === "string" ? color : theme.textMuted} />,
+    tabBarIcon: ({ color }: { color: unknown }) => (
+      <Icon name={icon} size={20} color={typeof color === "string" ? color : theme.textMuted} />
+    ),
     tabBarAccessibilityLabel: title,
   });
   return (
     <Tabs screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: theme.accent, tabBarInactiveTintColor: theme.textMuted,
-      tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border, minHeight: 56 },
+      tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border, paddingTop: 8, paddingBottom: 8, height: 68 },
       tabBarLabelStyle: { fontFamily: "Manrope_500Medium", fontSize: 12 },
       sceneStyle: { backgroundColor: theme.background },
     }}>
-      <Tabs.Screen name="index" options={tab(t("tabs.home", "Home"), "⌂")} />
-      <Tabs.Screen name="chat" options={tab(t("tabs.chat", "Chat"), "◐")} />
-      <Tabs.Screen name="records" options={tab(t("tabs.records", "Records"), "▤")} />
-      <Tabs.Screen name="profile" options={tab(t("tabs.profile", "Profile"), "◉")} />
+      <Tabs.Screen name="index" options={tab(t("tabs.home", "Home"), "house")} />
+      <Tabs.Screen name="chat" options={tab(t("tabs.chat", "Chat"), "chat")} />
+      <Tabs.Screen name="records" options={tab(t("tabs.records", "Records"), "records")} />
+      <Tabs.Screen name="profile" options={tab(t("tabs.profile", "Profile"), "profile")} />
       <Tabs.Screen name="conversations" options={{ href: null }} />
       <Tabs.Screen name="scanner" options={{ href: null }} />
       <Tabs.Screen name="document-preview" options={{ href: null }} />

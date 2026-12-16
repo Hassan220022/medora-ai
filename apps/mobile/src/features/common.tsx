@@ -81,16 +81,17 @@ export function AiResultView({ result }: { result: AiResult | null }) {
 /** Role gate: guests/patients get an explanation + route onward, never doctor UI. */
 export function RoleGate({ capability, children }: { capability: Capability; children: React.ReactNode }) {
   const app = useApp();
+  const { theme } = useTheme();
   const router = useRouter();
   const { t } = useTranslation();
   if (can(app.role, capability)) return <>{children}</>;
   return (
     <Card>
       <Badge label={t("gate.badge", "Verified clinicians only")} tone="warning" />
-      <Text style={{ ...textStyles.title2, fontFamily: "Manrope_600SemiBold" }}>
+      <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>
         {t("gate.title", "This area needs a verified clinician account")}
       </Text>
-      <Text style={{ ...textStyles.body6, fontFamily: "Manrope_400Regular" }}>
+      <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
         {t("gate.body", "Guest and patient mode cannot enable doctor features. Sign in and complete professional verification; access is enforced by role checks in the services, not only by hidden tabs.")}
       </Text>
       <Button label={t("gate.verify", "Sign in and verify")} onPress={() => router.push("/(onboarding)/sign-in" as any)} />
@@ -104,9 +105,11 @@ export function RoleGate({ capability, children }: { capability: Capability; chi
 /** Synthetic demo seed — dev/demo only, always labeled SYNTHETIC. */
 export function DemoSeedButton() {
   const app = useApp();
+  const { theme } = useTheme();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(app.demoMode);
   const [error, setError] = useState<string | null>(null);
   const isDev = typeof __DEV__ !== "undefined" && __DEV__;
   if (!isDev && !app.demoMode) return null;
@@ -126,12 +129,23 @@ export function DemoSeedButton() {
   return (
     <Card>
       <Badge label="SYNTHETIC DEMO DATA" tone="warning" />
-      <Text style={{ ...textStyles.body6, fontFamily: "Manrope_400Regular" }}>
+      <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: "Manrope_400Regular" }}>
         Loads clearly labeled synthetic records for demonstration only. Never use with real patient data.
       </Text>
-      {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
+      {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, color: theme.danger, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
       <Button label={done ? "SYNTHETIC demo data loaded" : "Load SYNTHETIC demo data"} variant="secondary"
         loading={busy} disabled={done} onPress={seed} />
+      {done && !app.patientScopeId ? (
+        <Button label="Open SYNTHETIC demo" onPress={() => {
+          const demoIds = (repoModule as any).DEMO_IDS;
+          app.set({
+            role: "patient",
+            patientScopeId: demoIds?.patientScope ?? "00000000-0000-4000-8000-000000000002",
+            profileId: demoIds?.profile ?? "00000000-0000-4000-8000-000000000001",
+          });
+          router.replace("/(patient)" as any);
+        }} />
+      ) : null}
     </Card>
   );
 }

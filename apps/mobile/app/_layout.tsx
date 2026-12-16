@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold } from "@expo-google-fonts/manrope";
 import { spacing, textStyles } from "@medora/design-system";
@@ -16,6 +18,7 @@ const keys: any = keysModule as any;
 function LockGate({ children }: { children: React.ReactNode }) {
   const app = useApp();
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [biometric, setBiometric] = useState<boolean | null>(null);
@@ -61,7 +64,13 @@ function LockGate({ children }: { children: React.ReactNode }) {
     } finally { setBusy(false); }
   };
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background, padding: spacing[300], justifyContent: "center", gap: spacing[200] }}>
+    <View style={{
+      flex: 1, backgroundColor: theme.background,
+      paddingHorizontal: spacing[300],
+      paddingTop: Math.max(insets.top, spacing[300]),
+      paddingBottom: Math.max(insets.bottom, spacing[300]),
+      justifyContent: "center", gap: spacing[200],
+    }}>
       <Text accessibilityRole="header" style={{ ...textStyles.heading5, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>Medora is locked</Text>
       <Text style={{ ...textStyles.body3, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
         {demoFallback
@@ -78,9 +87,11 @@ function LockGate({ children }: { children: React.ReactNode }) {
 }
 
 function RootNavigator() {
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <View style={{ flex: 1 }}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
           <Stack.Screen name="index" />
@@ -90,7 +101,14 @@ function RootNavigator() {
           <Stack.Screen name="(shared)" />
         </Stack>
       </View>
-      <View style={{ paddingHorizontal: spacing[200], paddingBottom: spacing[100], backgroundColor: theme.background }}>
+      <View style={{
+        paddingHorizontal: spacing[200],
+        paddingTop: spacing[75],
+        paddingBottom: Math.max(insets.bottom, spacing[100]),
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: theme.border,
+        backgroundColor: theme.background,
+      }}>
         <Disclaimer compact />
       </View>
     </View>
@@ -115,19 +133,21 @@ export default function RootLayout() {
   // Never block the app on fonts: system font is the documented fallback.
   const ready = i18nReady && (fontsLoaded || !!fontError);
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        {ready ? (
-          <LockGate><RootNavigator /></LockGate>
-        ) : (
-          <View style={{ flex: 1, padding: spacing[300], gap: spacing[200], justifyContent: "center" }} accessibilityLabel="Loading Medora">
-            <Skeleton height={36} width="60%" />
-            <Skeleton height={20} />
-            <Skeleton height={20} width="80%" />
-          </View>
-        )}
-      </ThemeProvider>
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          {ready ? (
+            <LockGate><RootNavigator /></LockGate>
+          ) : (
+            <View style={{ flex: 1, padding: spacing[300], gap: spacing[200], justifyContent: "center" }} accessibilityLabel="Loading Medora">
+              <Skeleton height={36} width="60%" />
+              <Skeleton height={20} />
+              <Skeleton height={20} width="80%" />
+            </View>
+          )}
+        </ThemeProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -135,9 +155,9 @@ export default function RootLayout() {
  * recoverable screen instead of killing the app on open. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <View style={{ flex: 1, padding: spacing[300], justifyContent: "center", gap: spacing[200] }}>
-      <Text accessibilityRole="header" style={{ ...textStyles.heading5 }}>Medora hit a startup problem</Text>
-      <Text style={{ ...textStyles.body3 }}>{error?.message ?? "Unknown error"}</Text>
+    <View style={{ flex: 1, backgroundColor: "#FAFAF7", padding: spacing[300], justifyContent: "center", gap: spacing[200] }}>
+      <Text accessibilityRole="header" style={{ ...textStyles.heading5, color: "#161713", fontFamily: "Manrope_600SemiBold" }}>Medora hit a startup problem</Text>
+      <Text style={{ ...textStyles.body3, color: "#5C5E57", fontFamily: "Manrope_400Regular" }}>{error?.message ?? "Unknown error"}</Text>
       <Button label="Try again" onPress={retry} />
       <Disclaimer compact />
     </View>

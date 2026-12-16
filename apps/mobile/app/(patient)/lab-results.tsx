@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -62,11 +62,11 @@ export default function LabResults() {
             actionLabel={t("home.scan", "Scan a report")} onAction={() => router.push("/(patient)/scanner" as any)} />
         ) : (
           <>
-            <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: spacing[75], alignItems: "center" }}>
               {names.map((name) => (
                 <Chip key={name} label={name} selected={name === activeName} onPress={() => setSelected(name)} />
               ))}
-            </View>
+            </ScrollView>
             {activeName && latest ? (
               <Card>
                 <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap", alignItems: "center" }}>

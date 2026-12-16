@@ -1,16 +1,12 @@
 import React from "react";
-import { Text } from "react-native";
 import { Tabs } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { can } from "@medora/medical-policy";
 import { Screen } from "../../src/ui/components";
+import { Icon, type IconName } from "../../src/ui/icons";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { useApp } from "../../src/features/hooks";
 import { RoleGate } from "../../src/features/common";
-
-function TabGlyph({ glyph, color }: { glyph: string; color: string }) {
-  return <Text style={{ color, fontSize: 18, lineHeight: 22, fontFamily: "Manrope_600SemiBold" }}>{glyph}</Text>;
-}
 
 export default function DoctorLayout() {
   const { theme } = useTheme();
@@ -24,23 +20,25 @@ export default function DoctorLayout() {
       </Screen>
     );
   }
-  const tab = (title: string, glyph: string) => ({
+  const tab = (title: string, icon: IconName) => ({
     title,
-    tabBarIcon: ({ color }: { color: unknown }) => <TabGlyph glyph={glyph} color={typeof color === "string" ? color : theme.textMuted} />,
+    tabBarIcon: ({ color }: { color: unknown }) => (
+      <Icon name={icon} size={20} color={typeof color === "string" ? color : theme.textMuted} />
+    ),
     tabBarAccessibilityLabel: title,
   });
   return (
     <Tabs screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: theme.accent, tabBarInactiveTintColor: theme.textMuted,
-      tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border, minHeight: 56 },
+      tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border, paddingTop: 8, paddingBottom: 8, height: 68 },
       tabBarLabelStyle: { fontFamily: "Manrope_500Medium", fontSize: 12 },
       sceneStyle: { backgroundColor: theme.background },
     }}>
-      <Tabs.Screen name="index" options={tab(t("tabs.home", "Home"), "⌂")} />
-      <Tabs.Screen name="patients" options={tab(t("tabs.patients", "Patients"), "◉")} />
-      <Tabs.Screen name="workspace" options={tab(t("tabs.workspace", "AI workspace"), "◐")} />
-      <Tabs.Screen name="settings" options={tab(t("tabs.settings", "Settings"), "≡")} />
+      <Tabs.Screen name="index" options={tab(t("tabs.home", "Home"), "house")} />
+      <Tabs.Screen name="patients" options={tab(t("tabs.patients", "Patients"), "patients")} />
+      <Tabs.Screen name="workspace" options={tab(t("tabs.workspace", "AI workspace"), "sparkle")} />
+      <Tabs.Screen name="settings" options={tab(t("tabs.settings", "Settings"), "settings")} />
       <Tabs.Screen name="verified-profile" options={{ href: null }} />
       <Tabs.Screen name="patient-directory" options={{ href: null }} />
       <Tabs.Screen name="create-patient" options={{ href: null }} />

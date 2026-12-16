@@ -1,10 +1,11 @@
 import React, { useMemo } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { spacing, textStyles } from "@medora/design-system";
-import { Badge, Button, Card, EmptyState, ListRow, Screen, SectionTitle } from "../../src/ui/components";
+import { minTouchTarget, radius, spacing, textStyles } from "@medora/design-system";
+import { Badge, Card, EmptyState, ListRow, Screen, SectionTitle } from "../../src/ui/components";
+import { Icon, type IconName } from "../../src/ui/icons";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { repo, useApp, useNotes, usePatientScope } from "../../src/features/hooks";
 import { DemoSeedButton, EngineBanner, LoadingRows } from "../../src/features/common";
@@ -45,12 +46,40 @@ export default function DoctorHome() {
           onPress={() => router.push({ pathname: "/(doctor)/patient-context", params: { id: current.id } } as any)} />
       ) : null}
       <View style={{ flexDirection: "row", gap: spacing[100], flexWrap: "wrap" }}>
-        <Button label={t("doctor.newPatient", "New patient")} onPress={() => router.push("/(doctor)/create-patient" as any)} style={{ flexGrow: 1 }} />
-        <Button label={t("doctor.reviewQueue", "Review queue")} variant="secondary" onPress={() => router.push("/(doctor)/review-queue" as any)} style={{ flexGrow: 1 }} />
-      </View>
-      <View style={{ flexDirection: "row", gap: spacing[100], flexWrap: "wrap" }}>
-        <Button label={t("doctor.consultation", "Consultation draft")} variant="secondary" onPress={() => router.push("/(doctor)/consultation-draft" as any)} style={{ flexGrow: 1 }} />
-        <Button label={t("doctor.references", "Reference library")} variant="secondary" onPress={() => router.push("/(doctor)/reference-library" as any)} style={{ flexGrow: 1 }} />
+        {([
+          { label: t("doctor.newPatient", "New patient"), icon: "patients" as IconName, route: "/(doctor)/create-patient", primary: true },
+          { label: t("doctor.reviewQueue", "Review queue"), icon: "records" as IconName, route: "/(doctor)/review-queue" },
+          { label: t("doctor.consultation", "Consultation draft"), icon: "chat" as IconName, route: "/(doctor)/consultation-draft" },
+          { label: t("doctor.references", "Reference library"), icon: "sparkle" as IconName, route: "/(doctor)/reference-library" },
+        ]).map((item) => (
+          <Pressable
+            key={item.route}
+            accessibilityRole="button"
+            accessibilityLabel={item.label}
+            onPress={() => router.push(item.route as any)}
+            style={({ pressed }) => ({
+              flexBasis: "47%",
+              flexGrow: 1,
+              minHeight: minTouchTarget + 24,
+              borderRadius: radius.lg,
+              padding: spacing[200],
+              gap: spacing[100],
+              backgroundColor: item.primary ? theme.accent : theme.surface,
+              borderWidth: item.primary ? 0 : 1,
+              borderColor: theme.border,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <Icon name={item.icon} size={22} color={item.primary ? theme.onAccent : theme.accent} />
+            <Text style={{
+              ...textStyles.title4,
+              color: item.primary ? theme.onAccent : theme.text,
+              fontFamily: "Manrope_600SemiBold",
+            }}>
+              {item.label}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
       <SectionTitle title={t("doctor.recentPatients", "Recent patients")}

@@ -213,6 +213,7 @@ function withMedoraNative(config, options) {
   const {
     withInfoPlist,
     withEntitlementsPlist,
+    withXcodeProject,
     withAndroidManifest,
     withDangerousMod,
     withProjectBuildGradle,
@@ -248,6 +249,45 @@ function withMedoraNative(config, options) {
       return modConfig;
     });
   }
+
+  // --- iOS: Embed + codesign CLiteRTLM.framework ---
+  // Medgemma.podspec links LiteRTLM via CocoaPods spm_dependency as a static
+  // framework pod, so Pods does not embed LiteRTLM's dynamic binaryTarget
+  // (CLiteRTLM.xcframework) into the app bundle's Frameworks/ directory.
+  // Without this copy+sign step, dyld aborts on launch with:
+  // "Library not loaded: @rpath/CLiteRTLM.framework/CLiteRTLM".
+  config = withXcodeProject(config, (modConfig) => {
+    const project = modConfig.modResults;
+    const phaseName = "[Medora] Embed CLiteRTLM.framework";
+    const target = project.getFirstTarget && project.getFirstTarget();
+    const targetUuid = target && target.uuid;
+    if (!targetUuid) return modConfig;
+
+    const existing = project.pbxItemByComment
+      ? project.pbxItemByComment(phaseName, "PBXShellScriptBuildPhase")
+      : null;
+    if (existing) return modConfig;
+
+    const shellScript = [
+      "set -euo pipefail",
+      'DEST="${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/CLiteRTLM.framework"',
+      'SLICE_DIR="ios-arm64"',
+      'if [ "${PLATFORM_NAME:-iphoneos}" = "iphonesimulator" ]; then SLICE_DIR="ios-arm64_x86_64-simulator"; fi',
+      'SRC=""',
+      'for CAND in "${BUILT_PRODUCTS_DIR}/CLiteRTLM.framework" "${BUILT_PRODUCTS_DIR}/PackageFrameworks/CLiteRTLM.framework" "${PODS_CONFIGURATION_BUILD_DIR}/CLiteRTLM.framework"; do if [ -d "$CAND" ]; then SRC="$CAND"; break; fi; done',
+      'if [ -z "$SRC" ] && [ -n "${BUILD_DIR:-}" ]; then DERIVED_ROOT="$(cd "${BUILD_DIR}/../.." && pwd)"; SRC="$(find "$DERIVED_ROOT/SourcePackages/artifacts" -path "*/${SLICE_DIR}/CLiteRTLM.framework" -type d 2>/dev/null | head -n 1 || true)"; fi',
+      'if [ -z "$SRC" ]; then echo "error: CLiteRTLM.framework not found for slice ${SLICE_DIR}" >&2; exit 1; fi',
+      'mkdir -p "${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}"',
+      'rsync -a --delete "$SRC/" "$DEST/"',
+      'if [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ] && [ "${CODE_SIGNING_REQUIRED:-}" != "NO" ]; then /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY}" ${OTHER_CODE_SIGN_FLAGS:-} --preserve-metadata=identifier,entitlements "$DEST"; fi',
+    ].join("; ");
+
+    project.addBuildPhase([], "PBXShellScriptBuildPhase", phaseName, targetUuid, {
+      shellPath: "/bin/sh",
+      shellScript,
+    });
+    return modConfig;
+  });
 
   // --- Android: permissions (config level + manifest mod) ---
   config.android = config.android || {};

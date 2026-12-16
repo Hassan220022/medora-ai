@@ -6,9 +6,7 @@ export default function SharedLayout() {
   const { theme } = useTheme();
   return (
     <Stack screenOptions={{
-      headerShown: true, title: "Medora AI",
-      headerStyle: { backgroundColor: theme.background },
-      headerTintColor: theme.text, headerShadowVisible: false,
+      headerShown: false,
       contentStyle: { backgroundColor: theme.background },
     }} />
   );

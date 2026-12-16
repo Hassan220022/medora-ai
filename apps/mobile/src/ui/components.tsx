@@ -3,7 +3,10 @@ import {
   AccessibilityInfo, ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet,
   Switch, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle,
 } from "react-native";
+import { useCanGoBack, useRouter, useSegments } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
+import { Icon } from "./icons";
 import { minTouchTarget, radius, spacing, textStyles, typeScale } from "@medora/design-system";
 import { DISCLAIMER } from "@medora/medical-policy";
 import type { AiOutput } from "@medora/contracts";
@@ -31,17 +34,59 @@ function useReducedMotion(): boolean {
 }
 
 /* ---------------- Screen ---------------- */
+const ROOT_TAB_KEYS = new Set([
+  "(patient)",
+  "(patient)/index",
+  "(patient)/chat",
+  "(patient)/records",
+  "(patient)/profile",
+  "(doctor)",
+  "(doctor)/index",
+  "(doctor)/patients",
+  "(doctor)/workspace",
+  "(doctor)/settings",
+  "(onboarding)/welcome",
+]);
+
 export function Screen(props: {
   title?: string; subtitle?: string; children: React.ReactNode; scroll?: boolean;
-  headerRight?: React.ReactNode; style?: StyleProp<ViewStyle>;
+  headerRight?: React.ReactNode; showBack?: boolean; style?: StyleProp<ViewStyle>;
 }) {
   const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const canGoBackNav = useCanGoBack();
+  const segments = useSegments();
+  const routeKey = segments.join("/");
+  const isTabRoot = ROOT_TAB_KEYS.has(routeKey);
+  const canGoBack = props.showBack ?? (!isTabRoot && canGoBackNav);
+  const topPad = Math.max(insets.top + spacing[75], spacing[200]);
+  const bottomPad = props.scroll === false ? Math.max(insets.bottom, spacing[200]) : spacing[400];
   const body = (
-    <View style={[{ flex: 1, paddingHorizontal: spacing[200], paddingTop: spacing[200], paddingBottom: spacing[600], gap: spacing[200] }, props.style]}>
-      {props.title ? (
+    <View style={[{ flex: 1, paddingHorizontal: spacing[200], paddingTop: topPad, paddingBottom: bottomPad, gap: spacing[200] }, props.style]}>
+      {props.title || canGoBack || props.headerRight ? (
         <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
+          {canGoBack ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={() => router.back()}
+              style={({ pressed }) => ({
+                width: minTouchTarget,
+                height: minTouchTarget,
+                marginLeft: -spacing[100],
+                marginTop: -spacing[50],
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: radius.full,
+                opacity: pressed ? 0.65 : 1,
+              })}
+            >
+              <Icon name="caret-left" size={22} color={theme.text} />
+            </Pressable>
+          ) : null}
           <View style={{ flex: 1, gap: spacing[50] }}>
-            <Text accessibilityRole="header" style={txt(textStyles.heading5, theme.text)}>{props.title}</Text>
+            {props.title ? <Text accessibilityRole="header" style={txt(textStyles.heading5, theme.text)}>{props.title}</Text> : null}
             {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
           </View>
           {props.headerRight}
@@ -113,6 +158,7 @@ export function Chip(props: { label: string; selected?: boolean; onPress?: () =>
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityState={{ selected: !!props.selected }} onPress={props.onPress} disabled={!props.onPress}
       style={({ pressed }) => ({
+        alignSelf: "flex-start",
         minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: spacing[200], paddingVertical: spacing[75],
         borderRadius: radius.full, borderWidth: 1,
         borderColor: props.selected ? theme.accent : theme.border,
@@ -162,7 +208,7 @@ export function TextField(props: {
 export function SectionTitle(props: { title: string; subtitle?: string; actionLabel?: string; onAction?: () => void }) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100], marginTop: spacing[100] }}>
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
       <View style={{ flex: 1, gap: spacing[25] }}>
         <Text accessibilityRole="header" style={txt(textStyles.heading6, theme.text)}>{props.title}</Text>
         {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
@@ -238,7 +284,7 @@ export function ListRow(props: {
         {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
         {props.meta ? <Text style={txt(textStyles.caption5, theme.textMuted)}>{props.meta}</Text> : null}
       </View>
-      {props.right ?? (props.onPress ? <Text style={txt(textStyles.title2, theme.textMuted)}>›</Text> : null)}
+      {props.right ?? (props.onPress ? <Icon name="caret-right" size={18} color={theme.textMuted} /> : null)}
     </>
   );
   const style: ViewStyle = {
