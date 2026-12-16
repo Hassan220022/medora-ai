@@ -189,3 +189,18 @@ jest.mock("expo-router/native-tabs", () => {
   (NativeTabs as unknown as { Trigger: unknown }).Trigger = NativeTabTrigger;
   return { NativeTabs, NativeTabTrigger };
 });
+
+// SF Symbols are a native iOS view; in Jest SymbolView returns its SVG
+// fallback so pure-logic suites see the same glyph path as web/Android.
+jest.mock("expo-symbols", () => ({
+  SymbolView: ({ fallback }: { fallback?: unknown }) => fallback ?? null,
+}));
+
+// Taptic Engine is native-only; unit tests assert the no-op safe wrapper.
+jest.mock("expo-haptics", () => ({
+  selectionAsync: jest.fn(async () => undefined),
+  impactAsync: jest.fn(async () => undefined),
+  notificationAsync: jest.fn(async () => undefined),
+  ImpactFeedbackStyle: { Light: "light", Medium: "medium", Heavy: "heavy", Soft: "soft", Rigid: "rigid" },
+  NotificationFeedbackType: { Success: "success", Warning: "warning", Error: "error" },
+}));

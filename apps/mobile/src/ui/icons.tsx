@@ -1,9 +1,13 @@
 import React from "react";
+import { Platform, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
 import { lightTheme } from "@medora/design-system";
 
 /**
- * Phosphor-style stroke glyphs for Medora.
+ * Apple SF Symbols on iOS (expo-symbols native SymbolView), with the original
+ * Phosphor-style stroke glyphs kept as the crisp fallback for Android, web,
+ * Jest, and older iOS builds where the SymbolModule is unavailable.
+ *
  * One grid (24x24), one stroke weight (1.75), round caps + joins, no fills
  * except intentional dots. Every alias of a legacy name is preserved.
  */
@@ -518,6 +522,106 @@ function Glyph({ name, s }: { name: IconName; s: StrokeProps }): React.ReactElem
   }
 }
 
+/**
+ * Authentic Apple SF Symbol for every Medora icon name. Names match the
+ * official SF Symbols catalog (dot notation); `.fill` variants are reserved
+ * for selected tab states in NativeTabs.
+ */
+export const SF_SYMBOLS: Record<IconName, string> = {
+  // Navigation & chrome
+  house: "house",
+  home: "house",
+  chat: "bubble.left.and.bubble.right",
+  records: "folder",
+  profile: "person.crop.circle",
+  patients: "person.2",
+  queue: "tray.full",
+  workspace: "square.grid.2x2",
+  settings: "gearshape",
+  "caret-left": "chevron.left",
+  "caret-right": "chevron.right",
+  "chevron-down": "chevron.down",
+  close: "xmark",
+  plus: "plus",
+  check: "checkmark",
+  search: "magnifyingglass",
+  filter: "line.3.horizontal.decrease",
+  menu: "line.3.horizontal",
+  "external-link": "arrow.up.right.square",
+  copy: "doc.on.doc",
+  share: "square.and.arrow.up",
+  download: "arrow.down.circle",
+  upload: "arrow.up.circle",
+  trash: "trash",
+  edit: "pencil",
+  refresh: "arrow.clockwise",
+  // Clinical & health
+  "heart-pulse": "waveform.path.ecg",
+  lab: "flask",
+  pill: "pills",
+  stethoscope: "stethoscope",
+  clipboard: "clipboard",
+  document: "doc.text",
+  scan: "doc.viewfinder",
+  camera: "camera",
+  calendar: "calendar",
+  clock: "clock",
+  user: "person",
+  users: "person.2",
+  building: "building.2",
+  book: "book",
+  note: "note.text",
+  export: "square.and.arrow.up.on.square",
+  timeline: "clock.arrow.circlepath",
+  checklist: "checklist",
+  // AI, trust & security
+  sparkle: "sparkles",
+  shield: "checkmark.shield",
+  lock: "lock",
+  unlock: "lock.open",
+  key: "key",
+  "wifi-off": "wifi.slash",
+  cpu: "cpu",
+  database: "externaldrive",
+  warning: "exclamationmark.triangle",
+  info: "info.circle",
+  "check-circle": "checkmark.circle",
+  "alert-circle": "exclamationmark.circle",
+  eye: "eye",
+  globe: "globe",
+  mic: "mic",
+  send: "arrow.up.circle.fill",
+};
+
+type SymbolViewComponent = React.ComponentType<{
+  name: string;
+  size?: number;
+  tintColor?: string;
+  weight?: "unspecified" | "ultraLight" | "thin" | "light" | "regular" | "medium" | "semibold" | "bold" | "heavy" | "black";
+  resizeMode?: "scaleToFill" | "scaleAspectFit" | "scaleAspectFill" | "center" | "redraw";
+  fallback?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}>;
+
+/**
+ * Resolve expo-symbols' native SymbolView once at module load on iOS only.
+ * If the native module is missing (older build, web, Android, Jest) this stays
+ * null and the SVG fallback renders untouched — no crash, no broken icons.
+ */
+function resolveNativeSymbolView(): SymbolViewComponent | null {
+  if (Platform.OS !== "ios") return null;
+  try {
+    if (typeof require !== "function") return null;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy native lookup: Expo Go / older builds may not include SymbolModule
+    const mod = require("expo-symbols") as { SymbolView?: SymbolViewComponent };
+    return mod && typeof mod.SymbolView === "function" ? mod.SymbolView : null;
+  } catch {
+    return null;
+  }
+}
+
+const NativeSymbolView: SymbolViewComponent | null = resolveNativeSymbolView();
+
 export function Icon({
   name,
   size = 20,
@@ -536,9 +640,23 @@ export function Icon({
     strokeLinejoin: "round",
     fill: "none",
   };
-  return (
+  const svg = (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Glyph name={name} s={s} />
     </Svg>
   );
+  const sfName = SF_SYMBOLS[name];
+  if (NativeSymbolView && sfName) {
+    return (
+      <NativeSymbolView
+        name={sfName}
+        size={size}
+        tintColor={color}
+        weight="medium"
+        resizeMode="scaleAspectFit"
+        fallback={svg}
+      />
+    );
+  }
+  return svg;
 }

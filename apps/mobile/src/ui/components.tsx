@@ -2,15 +2,18 @@ import React, { useEffect, useState } from "react";
 import {
   AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet,
   Switch, Text, TextInput, View,
-  type ImageSourcePropType, type StyleProp, type TextStyle, type ViewStyle,
+  type AccessibilityRole, type AccessibilityState, type ImageSourcePropType, type Insets,
+  type StyleProp, type TextStyle, type ViewStyle,
 } from "react-native";
+import ReanimatedAnimated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useCanGoBack, useRouter, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
 import { Icon, type IconName } from "./icons";
+import { hapticLight, hapticSelection } from "./haptics";
 import {
-  contentMaxWidth, minTouchTarget, radius, spacing, textStyles,
+  contentMaxWidth, minTouchTarget, nestedRadius, radius, spacing, textStyles,
   type Theme,
 } from "@medora/design-system";
 import { DISCLAIMER } from "@medora/medical-policy";
@@ -41,6 +44,119 @@ function useReducedMotion(): boolean {
     return () => { mounted = false; sub.remove(); };
   }, []);
   return reduced;
+}
+
+/* ---- Apple fluid press physics (Designing Fluid Interfaces) ---- */
+/** Critically-damped-ish press spring: immediate pointer-down response, no lingering bounce. */
+const PRESS_SPRING = { damping: 22, stiffness: 420, mass: 0.7 } as const;
+const PRESS_SCALE = 0.97;
+
+/**
+ * Reanimated worklets need the native runtime; web/Jest keep the plain
+ * Pressable opacity feedback so tests never touch the worklet engine.
+ */
+const SPRING_PRESS_ENABLED: boolean = (() => {
+  try {
+    if (typeof process !== "undefined" && process.env && process.env.JEST_WORKER_ID) return false;
+  } catch { /* no process global: device runtime */ }
+  return Platform.OS === "ios" || Platform.OS === "android";
+})();
+
+let reducedMotionCached = false;
+let reducedMotionTracking = false;
+function reducedMotionEnabled(): boolean {
+  if (!reducedMotionTracking) {
+    reducedMotionTracking = true;
+    try {
+      AccessibilityInfo.isReduceMotionEnabled()
+        .then((v) => { reducedMotionCached = !!v; })
+        .catch(() => undefined);
+      AccessibilityInfo.addEventListener("reduceMotionChanged", (v) => { reducedMotionCached = !!v; });
+    } catch { /* unavailable: default to motion enabled */ }
+  }
+  return reducedMotionCached;
+}
+
+type SpringPressableProps = {
+  children?: React.ReactNode;
+  onPress?: () => void;
+  disabled?: boolean;
+  haptic?: "light" | "selection" | "none";
+  accessibilityRole?: AccessibilityRole;
+  accessibilityLabel?: string;
+  accessibilityState?: AccessibilityState;
+  hitSlop?: number | Insets;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+};
+
+function triggerHaptic(kind: SpringPressableProps["haptic"]): void {
+  if (kind === "selection") hapticSelection();
+  else if (kind !== "none") hapticLight();
+}
+
+const AnimatedPressable = ReanimatedAnimated.createAnimatedComponent(Pressable);
+
+function NativeSpringPressable(props: SpringPressableProps) {
+  const scale = useSharedValue(1);
+  const pressOpacity = useSharedValue(1);
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: pressOpacity.value,
+  }));
+  const handlePressIn = () => {
+    triggerHaptic(props.haptic);
+    if (reducedMotionEnabled()) return;
+    // `.set()` is the React Compiler-safe SharedValue writer (same native setter).
+    scale.set(withSpring(PRESS_SCALE, PRESS_SPRING));
+    pressOpacity.set(withSpring(0.9, PRESS_SPRING));
+  };
+  const handlePressOut = () => {
+    scale.set(withSpring(1, PRESS_SPRING));
+    pressOpacity.set(withSpring(1, PRESS_SPRING));
+  };
+  return (
+    <AnimatedPressable
+      accessibilityRole={props.accessibilityRole}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={props.accessibilityState}
+      disabled={props.disabled}
+      hitSlop={props.hitSlop}
+      testID={props.testID}
+      onPress={props.onPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      style={[props.style, animatedStyle]}
+    >
+      {props.children}
+    </AnimatedPressable>
+  );
+}
+
+function PlainPressable(props: SpringPressableProps) {
+  return (
+    <Pressable
+      accessibilityRole={props.accessibilityRole}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={props.accessibilityState}
+      disabled={props.disabled}
+      hitSlop={props.hitSlop}
+      testID={props.testID}
+      onPress={() => { triggerHaptic(props.haptic); props.onPress?.(); }}
+      style={({ pressed }) => [props.style, { opacity: pressed ? 0.86 : 1 }]}
+    >
+      {props.children}
+    </Pressable>
+  );
+}
+
+/**
+ * Pressable with Apple fluid-interface feedback: scale spring on pointer-down
+ * (immediate, interruptible) + causal haptic on the same frame. Falls back to
+ * an opacity press on web/Jest.
+ */
+function SpringPressable(props: SpringPressableProps) {
+  return SPRING_PRESS_ENABLED ? <NativeSpringPressable {...props} /> : <PlainPressable {...props} />;
 }
 
 /** Semantic tone palette (soft fill + crisp fg + border). */
@@ -79,6 +195,9 @@ function cardPalette(theme: Theme, variant: CardVariant): { bg: string; border: 
     default: return { bg: theme.surface, border: theme.border };
   }
 }
+
+/** Concentric inner radius for content nested inside a 20pt (`2xl`) card. */
+const CARD_INNER_RADIUS = nestedRadius(radius["2xl"], spacing[75]);
 
 /* ---------------- Liquid Glass (Apple iOS 26) ---------------- */
 /**
@@ -153,8 +272,8 @@ function contentElevation(theme: Theme, scheme: "light" | "dark", elevated = fal
     ...(scheme === "light"
       ? {
           shadowColor: theme.shadow,
-          shadowOpacity: elevated ? 0.07 : 0.04,
-          shadowRadius: elevated ? 16 : 10,
+          shadowOpacity: elevated ? 0.06 : 0.04,
+          shadowRadius: elevated ? 16 : 12,
           shadowOffset: { width: 0, height: elevated ? 6 : 3 },
         }
       : {}),
@@ -162,7 +281,11 @@ function contentElevation(theme: Theme, scheme: "light" | "dark", elevated = fal
   };
 }
 
-/** Floating shadow for the Liquid Glass navigation/control layer. */
+/**
+ * Floating shadow for the non-glass fallback of the floating control layer.
+ * Never applied to native `GlassView`: iOS 26 draws its own optical shadow
+ * and specular rim (RN `shadow*` props trigger a native warning on glass).
+ */
 function floatingElevation(theme: Theme, scheme: "light" | "dark"): ViewStyle {
   return {
     ...(scheme === "light"
@@ -229,10 +352,22 @@ export function Screen(props: {
   const segments = useSegments();
   const routeKey = segments.join("/");
   const isTabRoot = ROOT_TAB_KEYS.has(routeKey);
+  const isIOS = Platform.OS === "ios";
+  // iOS pushed sub-screens carry a real native iOS 26 transparent Stack header
+  // (Apple circular Liquid Glass back button + progressive scroll-edge blur).
+  // Tab roots and welcome are header-less, so `Screen` owns their layout.
+  const hasNativeHeader = isIOS && !isTabRoot;
   const wantsBack = props.back ?? props.showBack ?? (!isTabRoot && canGoBackNav);
+  const showBackButton = wantsBack && !hasNativeHeader;
   const scroll = props.scroll !== false;
   const liquid = liquidGlassEnabled();
-  const topPad = Math.max(insets.top + spacing[75], spacing[200]);
+  const topPad = isIOS
+    ? scroll
+      ? spacing[100] // ScrollView automatic inset clears the status bar / native nav bar
+      : hasNativeHeader
+        ? insets.top + 44 + spacing[100]
+        : Math.max(insets.top + spacing[75], spacing[200])
+    : Math.max(insets.top + spacing[75], spacing[200]);
   const bottomPad = props.footer
     ? Math.max(insets.bottom, spacing[100]) + 160
     : props.scroll === false
@@ -240,9 +375,9 @@ export function Screen(props: {
       : insets.bottom + spacing[900];
   const gutter = props.contentPadding ?? spacing[200];
 
-  const header = props.title || props.eyebrow || wantsBack || props.headerRight ? (
+  const header = props.title || props.eyebrow || showBackButton || props.headerRight ? (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
-      {wantsBack ? (
+      {showBackButton ? (
         <GlassSurface
           glassStyle="regular"
           interactive
@@ -257,22 +392,22 @@ export function Screen(props: {
             justifyContent: "center",
           }}
         >
-          <Pressable
+          <SpringPressable
             accessibilityRole="button"
             accessibilityLabel="Go back"
             hitSlop={spacing[75]}
+            haptic="light"
             onPress={() => router.back()}
-            style={({ pressed }) => ({
+            style={{
               width: 44,
               height: 44,
               alignItems: "center",
               justifyContent: "center",
               borderRadius: radius.full,
-              opacity: pressed ? 0.65 : 1,
-            })}
+            }}
           >
             <Icon name="caret-left" size={22} color={theme.text} />
-          </Pressable>
+          </SpringPressable>
         </GlassSurface>
       ) : null}
       <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
@@ -313,27 +448,6 @@ export function Screen(props: {
     </View>
   );
 
-  const statusBarCap = insets.top > 0 ? (
-    <View
-      pointerEvents="none"
-      style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        height: insets.top,
-        zIndex: 30,
-        elevation: 12,
-      }}
-    >
-      {liquid ? (
-        <GlassSurface glassStyle="regular" edge="none" style={{ flex: 1 }} />
-      ) : (
-        <View style={{ flex: 1, backgroundColor: theme.background, opacity: 0.94 }} />
-      )}
-    </View>
-  ) : null;
-
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       {scroll ? (
@@ -366,9 +480,9 @@ export function Screen(props: {
               maxWidth: contentMaxWidth,
               alignSelf: "center",
               borderRadius: radius["2xl"],
-              paddingHorizontal: spacing[200],
-              paddingVertical: spacing[100],
-              ...floatingElevation(theme, scheme),
+              padding: spacing[100],
+              gap: spacing[75],
+              ...(liquid ? {} : floatingElevation(theme, scheme)),
             }}
           >
             <View style={{ width: "100%", gap: spacing[75] }}>
@@ -377,7 +491,6 @@ export function Screen(props: {
           </GlassSurface>
         </View>
       ) : null}
-      {statusBarCap}
     </View>
   );
 }
@@ -406,9 +519,9 @@ export function HeroHeader(props: {
           style={{
             width: "100%",
             height: illustrationHeight,
-            borderRadius: radius.xl,
+            borderRadius: CARD_INNER_RADIUS,
             overflow: "hidden",
-            borderWidth: 1,
+            borderWidth: StyleSheet.hairlineWidth,
             borderColor: scheme === "dark" ? theme.borderStrong : theme.border,
             backgroundColor: theme.surfaceMuted,
           }}
@@ -434,7 +547,7 @@ export function HeroHeader(props: {
           ) : null}
         </View>
       )
-      : <View style={{ borderRadius: radius.xl, overflow: "hidden" }}>{props.illustration as React.ReactNode}</View>
+      : <View style={{ borderRadius: CARD_INNER_RADIUS, overflow: "hidden" }}>{props.illustration as React.ReactNode}</View>
     : null;
   return (
     <View
@@ -444,7 +557,7 @@ export function HeroHeader(props: {
           padding: spacing[300],
           gap: spacing[100],
           backgroundColor: theme.surfaceElevated,
-          borderWidth: 1,
+          borderWidth: StyleSheet.hairlineWidth,
           borderColor: theme.border,
           ...contentElevation(theme, scheme, true),
         },
@@ -455,7 +568,7 @@ export function HeroHeader(props: {
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
         {props.icon ? (
           <View style={{
-            width: 44, height: 44, borderRadius: radius.lg, backgroundColor: t.soft,
+            width: 44, height: 44, borderRadius: CARD_INNER_RADIUS, backgroundColor: t.soft,
             alignItems: "center", justifyContent: "center",
           }}>
             <Icon name={props.icon} size={22} color={t.fg} />
@@ -525,22 +638,24 @@ export function Card(props: {
   // clinical text stays legible and optical refraction is visible as it scrolls
   // beneath the glass tab bar and floating controls.
   const elevated = variant === "elevated";
+  const neutral = variant === "default" || elevated;
   const style: ViewStyle = {
     borderRadius: radius["2xl"],
     padding: pad,
     gap: spacing[100],
     backgroundColor: palette.bg,
     borderColor: palette.border,
-    borderWidth: 1,
-    ...(variant === "default" || elevated ? contentElevation(theme, scheme, elevated) : {}),
+    borderWidth: neutral ? StyleSheet.hairlineWidth : 1,
+    ...(neutral ? contentElevation(theme, scheme, elevated) : {}),
   };
   const content = <>{props.children}</>;
   if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel} onPress={props.onPress}
-      style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1, minHeight: minTouchTarget }, props.style]}
-    >{content}</Pressable>
+      haptic="light"
+      style={[style, { minHeight: minTouchTarget }, props.style]}
+    >{content}</SpringPressable>
   );
 }
 
@@ -576,17 +691,17 @@ export function Button(props: {
   const iconName = props.icon;
   const iconEl = iconName ? <Icon name={iconName} size={sm ? 16 : 18} color={fg} /> : null;
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
       accessibilityState={{ disabled: !!disabled, busy: !!props.loading }}
-      disabled={disabled} onPress={props.onPress}
-      style={({ pressed }) => [{
-        minHeight: minTouchTarget, borderRadius: radius.md, backgroundColor: bg,
+      disabled={disabled} onPress={props.onPress} haptic="light"
+      style={[{
+        minHeight: minTouchTarget, borderRadius: radius.full, backgroundColor: bg,
         borderWidth, borderColor,
         alignItems: "center", justifyContent: "center",
         paddingHorizontal: sm ? spacing[200] : spacing[300],
         paddingVertical: spacing[100],
-        opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+        opacity: disabled ? 0.45 : 1,
         flexDirection: "row", gap: spacing[75],
       }, props.style]}
     >
@@ -594,7 +709,7 @@ export function Button(props: {
       {iconEl && props.iconPosition !== "trailing" ? iconEl : null}
       <Text style={[txt(sm ? textStyles.buttonSm : textStyles.buttonMd, fg), { textAlign: "center", flexShrink: 1 }]}>{props.label}</Text>
       {iconEl && props.iconPosition === "trailing" ? iconEl : null}
-    </Pressable>
+    </SpringPressable>
   );
 }
 
@@ -619,15 +734,15 @@ export function IconButton(props: {
         : theme.text;
   const disabled = props.disabled || props.loading;
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel}
       accessibilityState={{ disabled: !!disabled, busy: !!props.loading, selected: !!props.selected }}
-      disabled={disabled} onPress={props.onPress}
-      style={({ pressed }) => [{
+      disabled={disabled} onPress={props.onPress} haptic="light"
+      style={[{
         width: minTouchTarget, height: minTouchTarget, borderRadius: radius.full,
         alignItems: "center", justifyContent: "center",
         backgroundColor: props.selected ? theme.accentSoft : bg,
-        opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+        opacity: disabled ? 0.45 : 1,
       }, props.style]}
     >
       {glassy && !props.selected ? (
@@ -636,7 +751,7 @@ export function IconButton(props: {
       {props.loading
         ? <ActivityIndicator color={fg} size="small" />
         : <Icon name={props.icon} size={20} color={props.selected ? theme.accent : fg} />}
-    </Pressable>
+    </SpringPressable>
   );
 }
 
@@ -669,19 +784,20 @@ export function ActionChip(props: {
   };
   if (selected) {
     return (
-      <Pressable
+      <SpringPressable
         accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
         accessibilityState={{ selected, disabled: !!props.disabled }}
         onPress={props.onPress} disabled={!props.onPress || props.disabled}
-        style={({ pressed }) => [{
+        haptic="selection"
+        style={[{
           alignSelf: "flex-start",
           borderRadius: radius.full,
           backgroundColor: theme.accent,
-          opacity: props.disabled ? 0.45 : pressed ? 0.85 : 1,
+          opacity: props.disabled ? 0.45 : 1,
         }, contentStyle, props.style]}
       >
         {content}
-      </Pressable>
+      </SpringPressable>
     );
   }
   return (
@@ -694,14 +810,15 @@ export function ActionChip(props: {
         props.style,
       ]}
     >
-      <Pressable
+      <SpringPressable
         accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
         accessibilityState={{ selected, disabled: !!props.disabled }}
         onPress={props.onPress} disabled={!props.onPress || props.disabled}
-        style={({ pressed }) => [contentStyle, { opacity: pressed ? 0.85 : 1 }]}
+        haptic="selection"
+        style={contentStyle}
       >
         {content}
-      </Pressable>
+      </SpringPressable>
     </GlassSurface>
   );
 }
@@ -833,15 +950,13 @@ export function SectionHeader(props: {
           {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
         </View>
         {props.actionLabel && props.onAction ? (
-          <Pressable
+          <SpringPressable
             accessibilityRole="button" accessibilityLabel={props.actionLabel} onPress={props.onAction}
-            style={({ pressed }) => ({
-              minHeight: minTouchTarget, justifyContent: "center",
-              paddingHorizontal: spacing[75], opacity: pressed ? 0.7 : 1,
-            })}
+            haptic="light"
+            style={{ minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: spacing[75] }}
           >
             <Text style={txt(textStyles.body5, theme.accent)}>{props.actionLabel}</Text>
-          </Pressable>
+          </SpringPressable>
         ) : null}
       </View>
     </View>
@@ -883,7 +998,7 @@ export function MetricTile(props: {
     gap: spacing[50],
     borderRadius: radius.xl,
     padding: spacing[200],
-    borderWidth: 1,
+    borderWidth: neutral ? StyleSheet.hairlineWidth : 1,
     borderColor: neutral ? theme.border : t.border,
     backgroundColor: neutral ? theme.surface : t.soft,
     ...(neutral ? contentElevation(theme, scheme) : {}),
@@ -891,14 +1006,15 @@ export function MetricTile(props: {
   const body = content;
   if (!props.onPress) return <View style={[style, props.style]}>{body}</View>;
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? `${props.label}: ${props.value}${props.unit ? ` ${props.unit}` : ""}`}
       onPress={props.onPress}
-      style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1, minHeight: minTouchTarget }, props.style]}
+      haptic="light"
+      style={[style, { minHeight: minTouchTarget }, props.style]}
     >
       {body}
-    </Pressable>
+    </SpringPressable>
   );
 }
 
@@ -958,17 +1074,18 @@ export function ListItem(props: {
     flexDirection: "row", alignItems: "center", gap: spacing[100],
     minHeight: minTouchTarget,
     backgroundColor: props.variant === "muted" ? theme.surfaceMuted : theme.surface,
-    borderColor: theme.border, borderWidth: 1,
+    borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.lg, padding: spacing[200],
     ...(props.variant === "muted" ? {} : contentElevation(theme, scheme)),
   };
   if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
   return (
-    <Pressable
+    <SpringPressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.title}
       onPress={props.onPress}
-      style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1 }, props.style]}
-    >{content}</Pressable>
+      haptic="light"
+      style={[style, props.style]}
+    >{content}</SpringPressable>
   );
 }
 
@@ -1033,12 +1150,13 @@ export function Banner(props: {
         {props.body ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.body}</Text> : null}
         {props.children}
         {props.actionLabel && props.onAction ? (
-          <Pressable
+          <SpringPressable
             accessibilityRole="button" accessibilityLabel={props.actionLabel} onPress={props.onAction}
-            style={({ pressed }) => ({ alignSelf: "flex-start", minHeight: minTouchTarget, justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
+            haptic="light"
+            style={{ alignSelf: "flex-start", minHeight: minTouchTarget, justifyContent: "center" }}
           >
             <Text style={txt(textStyles.body5, t.fg)}>{props.actionLabel}</Text>
-          </Pressable>
+          </SpringPressable>
         ) : null}
         {props.action}
       </View>
@@ -1359,12 +1477,12 @@ export function ToggleRow(props: {
   return (
     <View style={{
       flexDirection: "row", alignItems: "center", gap: spacing[100], minHeight: minTouchTarget,
-      backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1,
+      backgroundColor: theme.surface, borderColor: theme.border, borderWidth: StyleSheet.hairlineWidth,
       borderRadius: radius.lg, padding: spacing[200],
     }}>
       {props.icon ? (
         <View style={{
-          width: 40, height: 40, borderRadius: radius.md, backgroundColor: theme.surfaceMuted,
+          width: 40, height: 40, borderRadius: CARD_INNER_RADIUS, backgroundColor: theme.surfaceMuted,
           alignItems: "center", justifyContent: "center",
         }}>
           <Icon name={props.icon} size={20} color={theme.textMuted} />
@@ -1376,7 +1494,7 @@ export function ToggleRow(props: {
       </View>
       <Switch
         accessibilityLabel={props.title} accessibilityRole="switch" accessibilityState={{ checked: props.value, disabled: !!props.disabled }}
-        value={props.value} onValueChange={props.onValueChange} disabled={props.disabled}
+        value={props.value} onValueChange={(next) => { hapticSelection(); props.onValueChange(next); }} disabled={props.disabled}
         trackColor={{ false: theme.borderStrong, true: theme.accent }} thumbColor={theme.surface}
       />
     </View>
@@ -1388,28 +1506,28 @@ export function SegmentedControl<T extends string>(props: {
   options: { label: string; value: T; icon?: IconName }[]; value: T; onChange: (v: T) => void; accessibilityLabel?: string;
 }) {
   const { theme } = useTheme();
+  const segmentRadius = nestedRadius(radius.xl, spacing[50]);
   return (
     <View accessibilityLabel={props.accessibilityLabel} style={{
-      flexDirection: "row", backgroundColor: theme.surfaceMuted, borderRadius: radius.md,
+      flexDirection: "row", backgroundColor: theme.surfaceMuted, borderRadius: radius.xl,
       padding: spacing[50], gap: spacing[50],
-      borderWidth: 1, borderColor: theme.border,
+      borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border,
     }}>
       {props.options.map((opt) => {
         const selected = opt.value === props.value;
         return (
-          <Pressable key={opt.value} accessibilityRole="button" accessibilityLabel={opt.label}
-            accessibilityState={{ selected }} onPress={() => props.onChange(opt.value)}
-            style={({ pressed }) => ({
+          <SpringPressable key={opt.value} accessibilityRole="button" accessibilityLabel={opt.label}
+            accessibilityState={{ selected }} haptic="selection" onPress={() => props.onChange(opt.value)}
+            style={{
               flex: 1, flexShrink: 1, minWidth: 0, minHeight: minTouchTarget, alignItems: "center", justifyContent: "center",
               flexDirection: "row", gap: spacing[50],
-              borderRadius: radius.sm, paddingHorizontal: spacing[75],
+              borderRadius: segmentRadius, paddingHorizontal: spacing[75],
               backgroundColor: selected ? theme.surface : "transparent",
-              borderWidth: selected ? 1 : 0, borderColor: theme.border,
-              opacity: pressed ? 0.85 : 1,
-            })}>
+              borderWidth: selected ? StyleSheet.hairlineWidth : 0, borderColor: theme.border,
+            }}>
             {opt.icon ? <Icon name={opt.icon} size={16} color={selected ? theme.text : theme.textMuted} /> : null}
             <Text style={[txt(textStyles.body5, selected ? theme.text : theme.textMuted), { textAlign: "center", flexShrink: 1 }]}>{opt.label}</Text>
-          </Pressable>
+          </SpringPressable>
         );
       })}
     </View>
@@ -1477,13 +1595,14 @@ export function GlassTabBar(props: GlassTabBarProps) {
             if (!focused && !event?.defaultPrevented) props.navigateToTab(route.key);
           };
           return (
-            <Pressable
+            <SpringPressable
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
               accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
               onPress={onPress}
-              style={({ pressed }) => ({
+              haptic="selection"
+              style={{
                 flex: 1,
                 minHeight: minTouchTarget,
                 alignItems: "center",
@@ -1493,14 +1612,13 @@ export function GlassTabBar(props: GlassTabBarProps) {
                 paddingHorizontal: spacing[50],
                 borderRadius: radius.full,
                 backgroundColor: focused ? theme.accentSoft : "transparent",
-                opacity: pressed ? 0.75 : 1,
-              })}
+              }}
             >
               {typeof options.tabBarIcon === "function"
                 ? options.tabBarIcon({ focused, color, size: 20 })
                 : null}
               <Text numberOfLines={1} style={[txt(textStyles.caption5, color), { textAlign: "center" }]}>{title}</Text>
-            </Pressable>
+            </SpringPressable>
           );
         })}
       </GlassSurface>

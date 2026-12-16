@@ -1,4 +1,5 @@
 import React from "react";
+import { Platform } from "react-native";
 import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { can } from "@medora/medical-policy";
@@ -13,6 +14,10 @@ import { RoleGate } from "../../src/features/common";
  * Role gate wraps the whole Stack. The 4 tab screens live in `(doctor)/(tabs)`
  * (NativeTabs on iOS 26+); every sub-screen is a sibling pushed onto this
  * native Stack so swipe-back works and tab navigation stays intact.
+ *
+ * On iOS the Stack uses the real native iOS 26 transparent header (circular
+ * Liquid Glass back button + progressive scroll-edge blur); Android/web keep
+ * the JS header-less `Screen` chrome.
  */
 export default function DoctorLayout() {
   const { theme } = useTheme();
@@ -29,9 +34,20 @@ export default function DoctorLayout() {
       </Screen>
     );
   }
+  const ios = Platform.OS === "ios";
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
-      <Stack.Screen name="(tabs)" />
+    <Stack
+      screenOptions={{
+        headerShown: ios,
+        headerTransparent: ios,
+        headerTitle: "",
+        headerBackButtonDisplayMode: "minimal",
+        headerShadowVisible: false,
+        headerTintColor: theme.accent,
+        contentStyle: { backgroundColor: theme.background },
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="verified-profile" />
       <Stack.Screen name="patient-directory" />
       <Stack.Screen name="create-patient" />

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -83,12 +83,11 @@ function LockGate({ children }: { children: React.ReactNode }) {
             borderRadius: radius["2xl"],
           }}
         >
-          <View style={{
-            width: 56, height: 56, borderRadius: radius.full, backgroundColor: theme.accentSoft,
-            alignItems: "center", justifyContent: "center",
-          }}>
-            <Icon name="lock" size={26} color={theme.accent} />
-          </View>
+          <Image
+            source={require("../assets/logo.png")}
+            accessibilityIgnoresInvertColors
+            style={{ width: 64, height: 64, borderRadius: 20 }}
+          />
           <Badge
             label={demoFallback ? "Non-production vault" : "Encrypted local vault"}
             tone={demoFallback ? "warning" : "accent"}

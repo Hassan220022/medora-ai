@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Redirect } from "expo-router";
-import { Text, View } from "react-native";
+import { Image, Text, View } from "react-native";
 import { contentMaxWidth, fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import { Skeleton } from "../src/ui/components";
-import { Icon } from "../src/ui/icons";
 import { useTheme } from "../src/theme/ThemeProvider";
 import { useApp } from "../src/features/hooks";
 
@@ -31,25 +30,16 @@ export default function Index() {
         }}
       >
         <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: spacing[200] }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[100] }}>
-            <View
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: radius.lg,
-                backgroundColor: theme.accentSoft,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="shield" size={24} color={theme.accent} />
-            </View>
-            <View style={{ flex: 1, gap: spacing[25] }}>
-              <Text style={{ ...textStyles.heading6, color: theme.text, fontFamily: fontFace.semibold }}>Medora</Text>
-              <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
-                Local-first medical AI
-              </Text>
-            </View>
+          <Image
+            source={require("../assets/logo.png")}
+            accessibilityIgnoresInvertColors
+            style={{ width: 64, height: 64, borderRadius: 20 }}
+          />
+          <View style={{ gap: spacing[25] }}>
+            <Text style={{ ...textStyles.heading6, color: theme.text, fontFamily: fontFace.semibold }}>Medora</Text>
+            <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
+              Local-first medical AI
+            </Text>
           </View>
           <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
             Opening your encrypted local vault.
