@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet,
-  Switch, Text, TextInput, View, type StyleProp, type TextStyle, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet,
+  Switch, Text, TextInput, View,
+  type ImageSourcePropType, type StyleProp, type TextStyle, type ViewStyle,
 } from "react-native";
+import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useCanGoBack, useRouter, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
@@ -81,6 +83,103 @@ function cardPalette(theme: Theme, variant: CardVariant): { bg: string; border: 
   }
 }
 
+/* ---------------- Liquid Glass (Apple iOS 26) ---------------- */
+/**
+ * Native Liquid Glass is only exposed on iOS 26+ (and only when the user has
+ * not limited the effect). The probe is cached because it is a static
+ * platform capability, never per-screen state.
+ */
+let liquidGlassProbe: boolean | null = null;
+function liquidGlassEnabled(): boolean {
+  if (liquidGlassProbe === null) {
+    try {
+      liquidGlassProbe = Platform.OS === "ios" && isLiquidGlassAvailable();
+    } catch {
+      liquidGlassProbe = false;
+    }
+  }
+  return liquidGlassProbe;
+}
+
+export type GlassEdge = "all" | "top" | "none";
+
+/**
+ * Frosted surface primitive. On iOS 26+ where Liquid Glass is available this
+ * renders the real native `GlassView` (system refraction + specular rim);
+ * everywhere else (web, Android, older iOS, Jest) it falls back to a crisp
+ * frosted View built from the `glassSurface` / `glassBorder` tokens.
+ */
+export function GlassSurface(props: {
+  children?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  glassStyle?: "clear" | "regular" | "none";
+  interactive?: boolean;
+  tintColor?: string;
+  edge?: GlassEdge;
+  accessibilityLabel?: string;
+}) {
+  const { theme, scheme } = useTheme();
+  const edge = props.edge ?? "all";
+  if (liquidGlassEnabled()) {
+    return (
+      <GlassView
+        glassEffectStyle={props.glassStyle ?? "regular"}
+        isInteractive={!!props.interactive}
+        tintColor={props.tintColor}
+        colorScheme={scheme === "dark" ? "dark" : "light"}
+        accessibilityLabel={props.accessibilityLabel}
+        style={props.style as StyleProp<ViewStyle>}
+      >
+        {props.children}
+      </GlassView>
+    );
+  }
+  const fallbackEdge: ViewStyle =
+    edge === "none"
+      ? { borderWidth: 0 }
+      : edge === "top"
+        ? { borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }
+        : { borderWidth: 1, borderColor: theme.glassBorder };
+  return (
+    <View
+      accessibilityLabel={props.accessibilityLabel}
+      style={[{ backgroundColor: theme.glassSurface, ...fallbackEdge }, props.style]}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/** Soft, wide iOS-style elevation (kept subtle: 6% light, 28% dark). */
+function glassShadow(theme: Theme, elevated = false): ViewStyle {
+  return {
+    shadowColor: theme.shadow,
+    shadowOpacity: elevated ? 0.12 : 0.07,
+    shadowRadius: elevated ? 22 : 14,
+    shadowOffset: { width: 0, height: elevated ? 10 : 6 },
+    elevation: elevated ? 4 : 2,
+  };
+}
+
+/** Absolute-fill glass backdrop placed behind interactive/opaque content. */
+function GlassBackdrop(props: { radius: number; elevated?: boolean; style?: StyleProp<ViewStyle> }) {
+  const { theme } = useTheme();
+  return (
+    <GlassSurface
+      glassStyle="regular"
+      edge="all"
+      style={[
+        StyleSheet.absoluteFill,
+        { borderRadius: props.radius, ...glassShadow(theme, props.elevated) },
+        props.style,
+      ]}
+    />
+  );
+}
+function isImageSource(value: unknown): value is ImageSourcePropType {
+  return typeof value === "number" || (typeof value === "object" && value !== null && "uri" in (value as object));
+}
+
 /* ---------------- Screen ---------------- */
 const ROOT_TAB_KEYS = new Set([
   "(patient)",
@@ -115,7 +214,9 @@ export function Screen(props: {
   const topPad = Math.max(insets.top + spacing[75], spacing[200]);
   const bottomPad = props.footer
     ? spacing[300]
-    : props.scroll === false ? Math.max(insets.bottom, spacing[200]) : spacing[400];
+    : props.scroll === false
+      ? Math.max(insets.bottom, spacing[200])
+      : insets.bottom + spacing[800];
   const gutter = props.contentPadding ?? spacing[200];
 
   const header = props.title || props.eyebrow || wantsBack || props.headerRight ? (
@@ -186,20 +287,21 @@ export function Screen(props: {
         </ScrollView>
       ) : inner}
       {props.footer ? (
-        <View
+        <GlassSurface
+          glassStyle="regular"
+          edge="top"
           style={{
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: theme.border,
-            backgroundColor: theme.surface,
             paddingHorizontal: gutter,
             paddingTop: spacing[100],
             paddingBottom: Math.max(insets.bottom, spacing[100]),
+            borderTopLeftRadius: radius["2xl"],
+            borderTopRightRadius: radius["2xl"],
           }}
         >
           <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center", gap: spacing[75] }}>
             {props.footer}
           </View>
-        </View>
+        </GlassSurface>
       ) : null}
     </View>
   );
@@ -212,6 +314,8 @@ export function HeroHeader(props: {
   badge?: string; badgeTone?: BadgeTone;
   meta?: (string | { label: string; value: string })[];
   action?: React.ReactNode;
+  /** Flat/linen illustration rendered inside the hero card (image source or node). */
+  illustration?: ImageSourcePropType | React.ReactNode;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -219,8 +323,22 @@ export function HeroHeader(props: {
   const tone = props.tone ?? "accent";
   const t = toneSet(theme, tone);
   const meta = props.meta ?? [];
+  const illustration = props.illustration
+    ? isImageSource(props.illustration)
+      ? (
+        <Image
+          source={props.illustration}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+          style={{ width: "100%", height: 152, borderRadius: radius.xl }}
+        />
+      )
+      : <View style={{ borderRadius: radius.xl, overflow: "hidden" }}>{props.illustration as React.ReactNode}</View>
+    : null;
   return (
-    <Card variant="default" padding="lg" style={[{ borderColor: tone === "accent" ? theme.border : t.border }, props.style]}>
+    <View style={[{ borderRadius: radius["2xl"], padding: spacing[300], gap: spacing[100] }, props.style]}>
+      <GlassBackdrop radius={radius["2xl"]} elevated />
+      {illustration}
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
         {props.icon ? (
           <View style={{
@@ -263,7 +381,7 @@ export function HeroHeader(props: {
           })}
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -273,6 +391,7 @@ export function SummaryBanner(props: {
   badge?: string; badgeTone?: BadgeTone;
   meta?: (string | { label: string; value: string })[];
   action?: React.ReactNode;
+  illustration?: ImageSourcePropType | React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   return <HeroHeader {...props} compact />;
@@ -288,21 +407,29 @@ export function Card(props: {
   const variant = props.variant ?? "default";
   const pad = props.padding === "sm" ? spacing[100] : props.padding === "lg" ? spacing[300] : spacing[200];
   const palette = cardPalette(theme, variant);
+  // `default` and `elevated` are Liquid Glass; semantic variants keep their
+  // tinted solid fill so warnings/errors stay unmistakable over glass.
+  const glassy = variant === "default" || variant === "elevated";
   const style: ViewStyle = {
-    backgroundColor: palette.bg,
-    borderColor: palette.border,
-    borderWidth: 1,
-    borderRadius: radius.lg,
+    borderRadius: radius["2xl"],
     padding: pad,
     gap: spacing[100],
-    ...(palette.shadow ?? {}),
+    ...(glassy
+      ? {}
+      : { backgroundColor: palette.bg, borderColor: palette.border, borderWidth: 1, ...(palette.shadow ?? {}) }),
   };
-  if (!props.onPress) return <View style={[style, props.style]}>{props.children}</View>;
+  const content = (
+    <>
+      {glassy ? <GlassBackdrop radius={radius["2xl"]} elevated={variant === "elevated"} /> : null}
+      {props.children}
+    </>
+  );
+  if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel} onPress={props.onPress}
       style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1, minHeight: minTouchTarget }, props.style]}
-    >{props.children}</Pressable>
+    >{content}</Pressable>
   );
 }
 
@@ -369,16 +496,16 @@ export function IconButton(props: {
 }) {
   const { theme } = useTheme();
   const variant = props.variant ?? "default";
+  const glassy = variant === "default";
   const bg =
     variant === "tonal" ? theme.accentSoft
       : variant === "danger" ? theme.dangerSoft
         : variant === "ghost" ? "transparent"
-          : theme.surface;
+          : "transparent";
   const fg =
     variant === "tonal" ? theme.accent
       : variant === "danger" ? theme.danger
         : theme.text;
-  const borderColor = variant === "default" ? theme.border : "transparent";
   const disabled = props.disabled || props.loading;
   return (
     <Pressable
@@ -389,10 +516,12 @@ export function IconButton(props: {
         width: minTouchTarget, height: minTouchTarget, borderRadius: radius.full,
         alignItems: "center", justifyContent: "center",
         backgroundColor: props.selected ? theme.accentSoft : bg,
-        borderWidth: variant === "default" ? 1 : 0, borderColor,
         opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
       }, props.style]}
     >
+      {glassy && !props.selected ? (
+        <GlassSurface glassStyle="regular" interactive edge="all" style={[StyleSheet.absoluteFill, { borderRadius: radius.full }]} />
+      ) : null}
       {props.loading
         ? <ActivityIndicator color={fg} size="small" />
         : <Icon name={props.icon} size={20} color={props.selected ? theme.accent : fg} />}
@@ -418,13 +547,15 @@ export function ActionChip(props: {
         alignSelf: "flex-start",
         minHeight: minTouchTarget, justifyContent: "center",
         paddingHorizontal: spacing[200], paddingVertical: spacing[75],
-        borderRadius: radius.full, borderWidth: 1,
-        borderColor: selected ? theme.accent : theme.border,
-        backgroundColor: selected ? theme.accent : theme.surface,
+        borderRadius: radius.full,
+        backgroundColor: selected ? theme.accent : "transparent",
         opacity: props.disabled ? 0.45 : pressed ? 0.85 : 1,
         flexDirection: "row", alignItems: "center", gap: spacing[50],
       }, props.style]}
     >
+      {selected ? null : (
+        <GlassSurface glassStyle="regular" interactive edge="all" style={[StyleSheet.absoluteFill, { borderRadius: radius.full }]} />
+      )}
       {props.icon ? <Icon name={props.icon} size={16} color={fg} /> : null}
       <Text style={[txt(textStyles.body5, fg), { flexShrink: 1 }]}>{props.label}</Text>
       {props.count !== undefined ? (
@@ -600,17 +731,24 @@ export function MetricTile(props: {
       {props.hint ? <Text numberOfLines={2} style={txt(textStyles.caption5, theme.textMuted)}>{props.hint}</Text> : null}
     </>
   );
+  const glassy = tone === "neutral";
   const style: ViewStyle = {
     flex: 1,
     minWidth: 120,
     gap: spacing[50],
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: tone === "neutral" ? theme.border : t.border,
-    backgroundColor: tone === "neutral" ? theme.surface : t.soft,
+    borderRadius: radius.xl,
     padding: spacing[200],
+    ...(glassy
+      ? {}
+      : { borderWidth: 1, borderColor: t.border, backgroundColor: t.soft }),
   };
-  if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
+  const body = (
+    <>
+      {glassy ? <GlassBackdrop radius={radius.xl} /> : null}
+      {content}
+    </>
+  );
+  if (!props.onPress) return <View style={[style, props.style]}>{body}</View>;
   return (
     <Pressable
       accessibilityRole="button"
@@ -618,7 +756,7 @@ export function MetricTile(props: {
       onPress={props.onPress}
       style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1, minHeight: minTouchTarget }, props.style]}
     >
-      {content}
+      {body}
     </Pressable>
   );
 }
@@ -1132,6 +1270,100 @@ export function SegmentedControl<T extends string>(props: {
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/* ---------------- GlassTabBar (Liquid Glass bottom bar) ---------------- */
+export interface GlassTabBarProps {
+  state: { index: number; routes: { key: string; name: string }[] };
+  descriptors: Record<string, { options: Record<string, any> }>;
+  emitter: { emit: (event: Record<string, unknown>) => { defaultPrevented?: boolean } | undefined };
+  navigateToTab: (routeKey: string) => void;
+  insets?: { top: number; bottom: number; left: number; right: number };
+}
+
+/**
+ * Floating Liquid Glass tab bar used by the patient and doctor navigators.
+ * Expo Router's `NativeTabs` was evaluated for iOS 26 and rejected: hidden
+ * triggers are filtered out of the navigator and focusing a hidden route
+ * redirects back to the initial tab, which would break every sub-route
+ * (scanner, lab-results, medications, review-queue, ...). This bar keeps the
+ * JS tab navigator (so `href: null` sub-routes keep working) and renders the
+ * bar itself as a real native GlassView on iOS 26+.
+ */
+export function GlassTabBar(props: GlassTabBarProps) {
+  const { theme } = useTheme();
+  const fallbackInsets = useSafeAreaInsets();
+  const insets = props.insets ?? fallbackInsets;
+  const focusedKey = props.state.routes[props.state.index]?.key;
+  const routes = props.state.routes.filter((route) => {
+    const options = props.descriptors[route.key]?.options ?? {};
+    if (typeof options.tabBarButton === "function") return false;
+    const itemStyle = StyleSheet.flatten(options.tabBarItemStyle as StyleProp<ViewStyle>);
+    return itemStyle?.display !== "none";
+  });
+  return (
+    <View
+      style={{
+        backgroundColor: "transparent",
+        paddingHorizontal: spacing[200],
+        paddingTop: spacing[75],
+        paddingBottom: Math.max(insets.bottom, spacing[100]),
+      }}
+    >
+      <GlassSurface
+        glassStyle="regular"
+        interactive
+        edge="all"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          width: "100%",
+          maxWidth: contentMaxWidth,
+          alignSelf: "center",
+          borderRadius: radius.full,
+          padding: spacing[50],
+          gap: spacing[25],
+        }}
+      >
+        {routes.map((route) => {
+          const options = props.descriptors[route.key]?.options ?? {};
+          const focused = route.key === focusedKey;
+          const color = focused ? theme.accent : theme.textMuted;
+          const title = typeof options.title === "string" ? options.title : route.name;
+          const onPress = () => {
+            const event = props.emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+            if (!focused && !event?.defaultPrevented) props.navigateToTab(route.key);
+          };
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={options.tabBarAccessibilityLabel ?? title}
+              onPress={onPress}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: minTouchTarget,
+                alignItems: "center",
+                justifyContent: "center",
+                gap: spacing[25],
+                paddingVertical: spacing[50],
+                paddingHorizontal: spacing[50],
+                borderRadius: radius.full,
+                backgroundColor: focused ? theme.accentSoft : "transparent",
+                opacity: pressed ? 0.75 : 1,
+              })}
+            >
+              {typeof options.tabBarIcon === "function"
+                ? options.tabBarIcon({ focused, color, size: 20 })
+                : null}
+              <Text numberOfLines={1} style={[txt(textStyles.caption5, color), { textAlign: "center" }]}>{title}</Text>
+            </Pressable>
+          );
+        })}
+      </GlassSurface>
     </View>
   );
 }

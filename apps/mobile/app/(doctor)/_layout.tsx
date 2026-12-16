@@ -1,22 +1,23 @@
 import React from "react";
-import { StyleSheet, Text, View, type ColorValue } from "react-native";
 import { Tabs } from "expo-router";
+import type { ColorValue } from "react-native";
 import { useTranslation } from "react-i18next";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { can } from "@medora/medical-policy";
-import { fontFace, radius, spacing, typeScale } from "@medora/design-system";
-import { Screen } from "../../src/ui/components";
+import { Screen, GlassTabBar } from "../../src/ui/components";
 import { Icon, type IconName } from "../../src/ui/icons";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { useApp } from "../../src/features/hooks";
 import { RoleGate } from "../../src/features/common";
 
+/**
+ * Doctor navigator — same Liquid Glass tab bar as the patient navigator.
+ * See `apps/mobile/app/(patient)/_layout.tsx` for why the JS tab navigator is
+ * kept (NativeTabs hidden triggers break sub-route navigation).
+ */
 export default function DoctorLayout() {
   const { theme } = useTheme();
   const { t } = useTranslation();
   const app = useApp();
-  const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, spacing[100]);
   if (!can(app.role, "clinician_workspace")) {
     return (
       <Screen
@@ -31,45 +32,22 @@ export default function DoctorLayout() {
   const tab = (title: string, icon: IconName) => ({
     title,
     tabBarAccessibilityLabel: title,
-    tabBarLabel: ({ focused, color, children }: { focused: boolean; color: ColorValue; children: string }) => (
-      <Text
-        numberOfLines={1}
-        style={{
-          fontFamily: focused ? fontFace.semibold : fontFace.medium,
-          ...typeScale.xs,
-          color: typeof color === "string" ? color : theme.textMuted,
-          textAlign: "center",
-        }}
-      >{children || title}</Text>
-    ),
-    tabBarIcon: ({ focused, color }: { focused: boolean; color: ColorValue }) => (
-      <View style={{
-        width: 44, height: 28, borderRadius: radius.full,
-        alignItems: "center", justifyContent: "center",
-        backgroundColor: focused ? theme.accentSoft : "transparent",
-      }}>
-        <Icon name={icon} size={20} color={focused ? theme.accent : (typeof color === "string" ? color : theme.textMuted)} />
-      </View>
+    tabBarIcon: ({ focused, color }: { focused: boolean; color: ColorValue | null }) => (
+      <Icon
+        name={icon}
+        size={20}
+        color={focused ? theme.accent : typeof color === "string" ? color : theme.textMuted}
+      />
     ),
   });
   return (
-    <Tabs screenOptions={{
-      headerShown: false,
-      tabBarActiveTintColor: theme.accent, tabBarInactiveTintColor: theme.textMuted,
-      tabBarStyle: {
-        backgroundColor: theme.surface,
-        borderTopColor: theme.border,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        height: 60 + bottomInset,
-        paddingTop: spacing[75],
-        paddingBottom: bottomInset,
-        elevation: 0,
-        shadowOpacity: 0,
-      },
-      tabBarLabelStyle: { fontFamily: fontFace.medium, ...typeScale.xs },
-      tabBarHideOnKeyboard: true,
-      sceneStyle: { backgroundColor: theme.background },
-    }}>
+    <Tabs
+      tabBar={(props) => <GlassTabBar {...(props as any)} />}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: theme.background },
+      }}
+    >
       <Tabs.Screen name="index" options={tab(t("tabs.home", "Home"), "home")} />
       <Tabs.Screen name="patients" options={tab(t("tabs.patients", "Patients"), "patients")} />
       <Tabs.Screen name="workspace" options={tab(t("tabs.workspace", "AI workspace"), "sparkle")} />

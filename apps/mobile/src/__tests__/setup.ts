@@ -173,3 +173,19 @@ jest.mock("expo-linking", () => ({
   createURL: jest.fn((path: string) => `medora://${path}`),
   parse: jest.fn(() => ({ path: null, queryParams: {} })),
 }));
+
+// Liquid Glass is an iOS 26 native view; unit tests take the frosted fallback
+// path (isLiquidGlassAvailable() === false), exactly like web/Android/old iOS.
+jest.mock("expo-glass-effect", () => ({
+  GlassView: () => null,
+  GlassContainer: () => null,
+  isLiquidGlassAvailable: jest.fn(() => false),
+  isGlassEffectAPIAvailable: jest.fn(() => false),
+}));
+
+jest.mock("expo-router/native-tabs", () => {
+  const NativeTabTrigger = () => null;
+  const NativeTabs = () => null;
+  (NativeTabs as unknown as { Trigger: unknown }).Trigger = NativeTabTrigger;
+  return { NativeTabs, NativeTabTrigger };
+});

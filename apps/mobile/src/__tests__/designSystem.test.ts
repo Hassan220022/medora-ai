@@ -22,6 +22,9 @@ const REQUIRED_TOKENS: (keyof Theme)[] = [
   "warningSoft",
   "dangerSoft",
   "shadow",
+  "glassTint",
+  "glassSurface",
+  "glassBorder",
 ];
 
 describe("design-system theme tokens", () => {

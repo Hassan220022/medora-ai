@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold } from "@expo-google-fonts/manrope";
 import { contentMaxWidth, radius, spacing, textStyles } from "@medora/design-system";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
-import { Badge, Banner, Button, Disclaimer, Skeleton } from "../src/ui/components";
+import { Badge, Banner, Button, Disclaimer, GlassSurface, Skeleton } from "../src/ui/components";
 import { Icon } from "../src/ui/icons";
 import { initI18n } from "../src/i18n";
 import { useApp } from "../src/features/hooks";
@@ -72,7 +72,17 @@ function LockGate({ children }: { children: React.ReactNode }) {
         paddingTop: Math.max(insets.top, spacing[300]),
         paddingBottom: Math.max(insets.bottom, spacing[300]),
       }}>
-        <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center", gap: spacing[200] }}>
+        <GlassSurface
+          glassStyle="regular"
+          style={{
+            width: "100%",
+            maxWidth: contentMaxWidth,
+            alignSelf: "center",
+            gap: spacing[200],
+            padding: spacing[300],
+            borderRadius: radius["2xl"],
+          }}
+        >
           <View style={{
             width: 56, height: 56, borderRadius: radius.full, backgroundColor: theme.accentSoft,
             alignItems: "center", justifyContent: "center",
@@ -97,7 +107,7 @@ function LockGate({ children }: { children: React.ReactNode }) {
           {error ? <Banner tone="danger" body={error} /> : null}
           <Button label="Unlock Medora" icon="unlock" loading={busy} onPress={unlock} />
           <Disclaimer compact />
-        </View>
+        </GlassSurface>
       </View>
     </View>
   );
@@ -105,31 +115,16 @@ function LockGate({ children }: { children: React.ReactNode }) {
 
 function RootNavigator() {
   const { theme, scheme } = useTheme();
-  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      <View style={{ flex: 1 }}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(onboarding)" />
-          <Stack.Screen name="(patient)" />
-          <Stack.Screen name="(doctor)" />
-          <Stack.Screen name="(shared)" />
-        </Stack>
-      </View>
-      <View style={{
-        paddingHorizontal: spacing[200],
-        paddingTop: spacing[75],
-        paddingBottom: Math.max(insets.bottom, spacing[100]),
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: theme.border,
-        backgroundColor: theme.background,
-      }}>
-        <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" }}>
-          <Disclaimer compact />
-        </View>
-      </View>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(onboarding)" />
+        <Stack.Screen name="(patient)" />
+        <Stack.Screen name="(doctor)" />
+        <Stack.Screen name="(shared)" />
+      </Stack>
     </View>
   );
 }
