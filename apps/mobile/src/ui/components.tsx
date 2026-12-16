@@ -398,15 +398,41 @@ export function HeroHeader(props: {
   const tone = props.tone ?? "accent";
   const t = toneSet(theme, tone);
   const meta = props.meta ?? [];
+  const illustrationHeight = props.compact ? 152 : 186;
   const illustration = props.illustration
     ? isImageSource(props.illustration)
       ? (
-        <Image
-          source={props.illustration}
-          resizeMode="cover"
-          accessibilityIgnoresInvertColors
-          style={{ width: "100%", height: 152, borderRadius: radius.xl }}
-        />
+        <View
+          style={{
+            width: "100%",
+            height: illustrationHeight,
+            borderRadius: radius.xl,
+            overflow: "hidden",
+            borderWidth: 1,
+            borderColor: scheme === "dark" ? theme.borderStrong : theme.border,
+            backgroundColor: theme.surfaceMuted,
+          }}
+        >
+          <Image
+            source={props.illustration}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+            style={{ width: "100%", height: "100%" }}
+          />
+          {scheme === "dark" ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: "rgba(5, 9, 20, 0.18)",
+              }}
+            />
+          ) : null}
+        </View>
       )
       : <View style={{ borderRadius: radius.xl, overflow: "hidden" }}>{props.illustration as React.ReactNode}</View>
     : null;

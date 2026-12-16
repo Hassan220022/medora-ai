@@ -77,6 +77,7 @@ export default function PatientHome() {
   return (
     <Screen>
       <HeroHeader
+        illustration={require("../../../assets/illustrations/ai-vault-hero.png")}
         eyebrow={t("home.eyebrow", "Patient home")}
         title={current?.displayName
           ? `${t("home.hello", "Hello")}, ${current.displayName}`

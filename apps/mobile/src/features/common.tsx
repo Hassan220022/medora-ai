@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Alert, Share, Text, View } from "react-native";
+import { Alert, Image, Share, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { spacing, textStyles } from "@medora/design-system";
@@ -98,6 +98,24 @@ export function RoleGate({ capability, children }: { capability: Capability; chi
   if (can(app.role, capability)) return <>{children}</>;
   return (
     <Card padding="lg">
+      <View
+        style={{
+          width: "100%",
+          height: 168,
+          borderRadius: 16,
+          overflow: "hidden",
+          borderWidth: 1,
+          borderColor: theme.border,
+          backgroundColor: theme.surfaceMuted,
+        }}
+      >
+        <Image
+          source={require("../../assets/illustrations/doctor-hero.png")}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+          style={{ width: "100%", height: "100%" }}
+        />
+      </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
         <Icon name="shield" size={22} color={theme.warning} />
         <Badge label={t("gate.badge", "Verified clinicians only")} tone="warning" />

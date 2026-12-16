@@ -48,6 +48,7 @@ export default function DoctorHome() {
   return (
     <Screen>
       <HeroHeader
+        illustration={require("../../../assets/illustrations/doctor-hero.png")}
         eyebrow={t("doctor.workspace", "Clinician workspace")}
         title={t("doctor.homeTitle", "Clinician home")}
         subtitle={t("doctor.homeSub", "Patient-isolated local workspace. AI drafts require your review and signed approval before export as an official record.")}

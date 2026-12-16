@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
-  Banner, Button, Card, FilterChips, ListItem, Screen, SectionHeader, Skeleton, TextField,
+  Banner, Button, Card, FilterChips, HeroHeader, ListItem, Screen, SectionHeader, Skeleton, TextField,
 } from "../../src/ui/components";
 import { Icon, type IconName } from "../../src/ui/icons";
 import { useTheme } from "../../src/theme/ThemeProvider";
@@ -135,10 +135,14 @@ export default function Scanner() {
   };
 
   return (
-    <Screen
-      title={t("scanner.title", "Scan or import")}
-      subtitle={t("scanner.subtitle", "Files are checked, copied into the encrypted vault, and extracted on-device. You confirm every value before any explanation.")}
-    >
+    <Screen>
+      <HeroHeader
+        illustration={require("../../assets/illustrations/scanner-hero.png")}
+        icon="scan"
+        eyebrow={t("scanner.eyebrow", "On-device capture")}
+        title={t("scanner.title", "Scan or import")}
+        subtitle={t("scanner.subtitle", "Files are checked, copied into the encrypted vault, and extracted on-device. You confirm every value before any explanation.")}
+      />
       <Banner
         tone="info"
         icon="lock"

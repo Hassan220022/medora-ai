@@ -97,6 +97,7 @@ export default function Welcome() {
         label={t("welcome.stepLabel", "Welcome")}
       />
       <HeroHeader
+        illustration={require("../../assets/illustrations/welcome-hero.png")}
         icon="shield"
         eyebrow={t("welcome.eyebrow", "Medora AI")}
         title={t("welcome.title", "Understand your reports, privately")}
