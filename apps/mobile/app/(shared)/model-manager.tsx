@@ -382,12 +382,12 @@ export default function ModelManager() {
     <Screen footer={footer}>
       <HeroHeader
         icon="cpu"
-        tone={available ? "success" : "warning"}
+        tone={readyOnDevice ? "success" : "accent"}
         eyebrow={t("model.state", "Engine state")}
         title={t("shared.modelManager", "Model manager")}
         subtitle={t("model.managerSub", "Weights live in private app storage, excluded from backups. Removing the model never deletes records.")}
         badge={engineStateLabel(state)}
-        badgeTone={available ? "success" : "warning"}
+        badgeTone={readyOnDevice ? "success" : "warning"}
         meta={
           capabilities
             ? [
