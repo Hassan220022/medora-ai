@@ -3,8 +3,10 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-na
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { spacing, textStyles } from "@medora/design-system";
-import { Badge, Button, Card, EmptyState, ErrorState, Screen, TextField } from "../../src/ui/components";
+import { fontFace, spacing, textStyles } from "@medora/design-system";
+import {
+  ActionChip, Badge, Banner, Card, EmptyState, IconButton, Screen, Skeleton, TextField,
+} from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { aiService, newId, nowIso, repo, runAi, useApp, usePatientScope } from "../../src/features/hooks";
 import { AiResultView, EngineBanner, LoadingRows } from "../../src/features/common";
@@ -16,7 +18,7 @@ export default function Chat() {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const app = useApp();
-  const { scopeId } = usePatientScope();
+  const { scopeId, current } = usePatientScope();
   const params = useLocalSearchParams<{ conversationId?: string }>();
   const queryClient = useQueryClient();
   const [conversationId, setConversationId] = useState<string | null>(params.conversationId ?? null);
@@ -79,53 +81,124 @@ export default function Chat() {
     } finally { setSending(false); }
   };
 
+  const suggestions = [
+    { key: "explain", label: t("chat.suggestExplain", "Explain my latest lab report"), icon: "lab" as const },
+    { key: "visit", label: t("chat.suggestVisit", "What should I ask at my next visit?"), icon: "clipboard" as const },
+    { key: "meds", label: t("chat.suggestMeds", "Explain my medication list"), icon: "pill" as const },
+  ];
+  const list = messages.data ?? [];
+  const isEmpty = list.length === 0 && !lastResult;
+
   return (
-    <Screen scroll={false} title={t("chat.title", "Ask Medora")}
+    <Screen
+      scroll={false}
+      title={t("chat.title", "Ask Medora")}
       subtitle={t("chat.subtitle", "Plain-language explanations from your confirmed records. Not diagnosis or prescribing.")}
       headerRight={
-        <View style={{ flexDirection: "row", gap: spacing[75] }}>
-          <Button label={t("chat.history", "History")} variant="secondary"
+        <View style={{ flexDirection: "row", gap: spacing[50] }}>
+          <IconButton
+            icon="clock"
+            variant="ghost"
+            accessibilityLabel={t("chat.history", "Conversation history")}
             onPress={() => router.push("/(patient)/conversations" as any)}
-            style={{ minHeight: 36, paddingHorizontal: spacing[100], paddingVertical: spacing[50] }} />
-          <Button label={t("chat.new", "New")} variant="ghost"
+          />
+          <IconButton
+            icon="plus"
+            variant="tonal"
+            accessibilityLabel={t("chat.new", "New chat")}
             onPress={() => { setConversationId(null); setLastResult(null); }}
-            style={{ minHeight: 36, paddingHorizontal: spacing[100], paddingVertical: spacing[50] }} />
+          />
         </View>
-      }>
+      }
+    >
       <KeyboardAvoidingView style={{ flex: 1, gap: spacing[100] }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <EngineBanner compact />
-        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ gap: spacing[100], paddingBottom: spacing[200] }}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing[75], alignItems: "center" }}>
+          <Badge label={t("chat.contextGrounded", "Grounded in confirmed records")} tone="accent" icon="shield" />
+          {current?.displayName ? <Badge label={current.displayName} tone="neutral" icon="user" /> : null}
+          {app.localOnly ? <Badge label={t("chat.contextLocal", "On-device only")} tone="neutral" icon="lock" /> : null}
+        </View>
+
+        <ScrollView
+          ref={scrollRef}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ gap: spacing[100], paddingBottom: spacing[200] }}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}>
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        >
           {messages.isLoading ? <LoadingRows rows={2} />
-            : (messages.data ?? []).length === 0 && !lastResult ? (
-              <EmptyState title={t("chat.emptyTitle", "Ask about your reports")}
-                body={t("chat.emptyBody", "For example: “Explain my latest lab report in plain language” or “What questions should I ask at my next visit?” If you may be having an emergency, contact emergency services instead.")} />
-            ) : (messages.data ?? []).map((m: any) => (
-              <Card key={m.id} style={m.role === "user"
-                ? { backgroundColor: theme.surfaceMuted, alignSelf: "flex-end", maxWidth: "88%" }
-                : { alignSelf: "flex-start", maxWidth: "94%" }}>
-                <Badge label={m.role === "user" ? t("chat.you", "You") : t("chat.medora", "Medora AI")}
-                  tone={m.role === "user" ? "neutral" : "accent"} />
-                <Text style={{ ...textStyles.body3, color: theme.text, fontFamily: "Manrope_400Regular" }}>{m.body}</Text>
-                {(m.sourceIds ?? []).length ? (
-                  <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-                    {t("chat.sources", "Sources")}: {m.sourceIds.join(", ")}
+            : isEmpty ? (
+              <>
+                <EmptyState
+                  icon="sparkle"
+                  title={t("chat.emptyTitle", "Ask about your reports")}
+                  body={t("chat.emptyBody", "For example: “Explain my latest lab report in plain language” or “What questions should I ask at my next visit?” If you may be having an emergency, contact emergency services instead.")}
+                />
+                <View style={{ gap: spacing[75] }}>
+                  <Text style={{ ...textStyles.caption4, color: theme.textMuted, fontFamily: fontFace.medium, letterSpacing: 0.6, textTransform: "uppercase" }}>
+                    {t("chat.suggestions", "Suggested questions")}
                   </Text>
-                ) : null}
-              </Card>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing[75] }}>
+                    {suggestions.map((s) => (
+                      <ActionChip key={s.key} label={s.label} icon={s.icon} onPress={() => setDraft(s.label)} />
+                    ))}
+                  </View>
+                </View>
+              </>
+            ) : list.map((m: any) => (
+              m.role === "user" ? (
+                <Card key={m.id} variant="accent" style={{ alignSelf: "flex-end", maxWidth: "88%" }}>
+                  <Badge label={t("chat.you", "You")} tone="neutral" icon="user" />
+                  <Text style={{ ...textStyles.body3, color: theme.text, fontFamily: fontFace.regular }}>{m.body}</Text>
+                </Card>
+              ) : (
+                <Card key={m.id} style={{ alignSelf: "flex-start", maxWidth: "94%" }}>
+                  <Badge label={t("chat.medora", "Medora AI")} tone="accent" icon="sparkle" />
+                  <Text style={{ ...textStyles.body3, color: theme.text, fontFamily: fontFace.regular }}>{m.body}</Text>
+                  {(m.sourceIds ?? []).length ? (
+                    <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
+                      {t("chat.sources", "Sources")}: {m.sourceIds.join(", ")}
+                    </Text>
+                  ) : null}
+                </Card>
+              )
             ))}
           <AiResultView result={lastResult} />
-          {sending ? <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-            {t("chat.thinking", "Checking safety rules and sources on this device…")}
-          </Text> : null}
+          {sending ? (
+            <Card variant="muted">
+              <Badge label={t("chat.medora", "Medora AI")} tone="accent" icon="sparkle" />
+              <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
+                {t("chat.thinking", "Checking safety rules and sources on this device…")}
+              </Text>
+              <Skeleton height={14} width="90%" />
+              <Skeleton height={14} width="65%" />
+            </Card>
+          ) : null}
         </ScrollView>
-        <View style={{ gap: spacing[100] }}>
-          {sendError ? <ErrorState body={sendError} /> : null}
-          <TextField label={t("chat.inputLabel", "Your question")} value={draft} onChangeText={setDraft}
-            placeholder={t("chat.placeholder", "Ask about a report, medication information, or visit preparation")}
-            multiline accessibilityLabel={t("chat.inputLabel", "Your question")} />
-          <Button label={t("chat.send", "Send")} loading={sending} disabled={!draft.trim()} onPress={send} />
+
+        <View style={{ gap: spacing[75] }}>
+          {sendError ? <Banner tone="danger" body={sendError} /> : null}
+          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: spacing[75] }}>
+            <View style={{ flex: 1 }}>
+              <TextField
+                label={t("chat.inputLabel", "Your question")}
+                value={draft}
+                onChangeText={setDraft}
+                placeholder={t("chat.placeholder", "Ask about a report, medication information, or visit preparation")}
+                multiline
+                accessibilityLabel={t("chat.inputLabel", "Your question")}
+              />
+            </View>
+            <IconButton
+              icon="send"
+              variant="tonal"
+              accessibilityLabel={t("chat.send", "Send")}
+              disabled={!draft.trim() || sending}
+              loading={sending}
+              onPress={send}
+              style={{ marginBottom: spacing[50] }}
+            />
+          </View>
         </View>
       </KeyboardAvoidingView>
     </Screen>

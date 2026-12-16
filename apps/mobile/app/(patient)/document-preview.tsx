@@ -4,12 +4,17 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { flagObservation } from "@medora/contracts";
 import { useTranslation } from "react-i18next";
-import { radius, spacing, textStyles } from "@medora/design-system";
-import { Badge, Button, Card, EmptyState, ErrorState, ListRow, Screen, SectionTitle } from "../../src/ui/components";
+import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
+import {
+  Badge, Banner, Button, Card, EmptyState, ErrorState, HeroHeader, ListItem, Screen, SectionHeader,
+} from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { repo, usePatientScope } from "../../src/features/hooks";
 import { confirmAction, LoadingRows, shareText } from "../../src/features/common";
-import { documentKindLabel, errorMessage, extractionStateLabel, flagLabel, flagTone, formatDateTime, referenceRangeText } from "../../src/features/format";
+import {
+  documentKindLabel, errorMessage, extractionStateLabel, flagLabel, flagTone,
+  formatDateTime, referenceRangeText,
+} from "../../src/features/format";
 import { vaultDecryptToTemp, vaultSecureDeleteTemp } from "../../src/security/vault";
 
 declare const require: ((id: string) => unknown) | undefined;
@@ -114,9 +119,30 @@ export default function DocumentPreview() {
     };
   }, [doc?.vaultPath, isImage, isPdf]);
 
-  if (!id) return <Screen title={t("preview.title", "Document")}><EmptyState title={t("preview.missing", "No document selected")} body={t("preview.missingBody", "Open a document from Records.")} actionLabel={t("tabs.records", "Records")} onAction={() => router.push("/(patient)/records" as any)} /></Screen>;
+  if (!id) {
+    return (
+      <Screen title={t("preview.title", "Document")}>
+        <EmptyState
+          icon="document"
+          title={t("preview.missing", "No document selected")}
+          body={t("preview.missingBody", "Open a document from Records.")}
+          actionLabel={t("tabs.records", "Records")}
+          onAction={() => router.push("/(patient)/records" as any)}
+        />
+      </Screen>
+    );
+  }
   if (docQuery.isLoading) return <Screen title={t("preview.title", "Document")}><LoadingRows rows={3} /></Screen>;
-  if (docQuery.isError || !doc) return <Screen title={t("preview.title", "Document")}><ErrorState body={errorMessage(docQuery.error, "This document could not be found in the local vault.")} onRetry={() => docQuery.refetch()} /></Screen>;
+  if (docQuery.isError || !doc) {
+    return (
+      <Screen title={t("preview.title", "Document")}>
+        <ErrorState
+          body={errorMessage(docQuery.error, "This document could not be found in the local vault.")}
+          onRetry={() => docQuery.refetch()}
+        />
+      </Screen>
+    );
+  }
 
   const remove = () => confirmAction(
     t("records.deleteTitle", "Delete document?"),
@@ -139,58 +165,124 @@ export default function DocumentPreview() {
     await shareText(doc.title, lines.join("\n"));
   };
 
+  const stateTone = doc.extractionState === "confirmed" ? "success"
+    : doc.extractionState === "failed" ? "danger" : "warning";
+
   return (
-    <Screen title={doc.title} subtitle={`${documentKindLabel(doc.kind)} · ${doc.pageCount} ${t("records.pages", "page(s)")} · ${formatDateTime(doc.importedAt)}`}>
-      <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap" }}>
-        <Badge label={extractionStateLabel(doc.extractionState)}
-          tone={doc.extractionState === "confirmed" ? "success" : doc.extractionState === "failed" ? "danger" : "warning"} />
-        <Badge label={String(doc.mimeType)} tone="neutral" />
-      </View>
+    <Screen>
+      <HeroHeader
+        eyebrow={documentKindLabel(doc.kind)}
+        title={doc.title}
+        subtitle={`${doc.pageCount} ${t("records.pages", "page(s)")} · ${t("preview.imported", "Imported")} ${formatDateTime(doc.importedAt)}`}
+        icon="document"
+        tone={stateTone}
+        badge={extractionStateLabel(doc.extractionState)}
+        badgeTone={stateTone}
+        meta={[
+          { label: t("preview.mime", "Type"), value: String(doc.mimeType) },
+          { label: t("preview.sha", "SHA-256"), value: `${String(doc.sha256 ?? "").slice(0, 16)}…` },
+        ]}
+      />
+
+      {doc.extractionState === "extracted" ? (
+        <Banner
+          tone="warning"
+          icon="clipboard"
+          title={t("preview.needsConfirmTitle", "Values need your confirmation")}
+          body={t("preview.needsConfirmBody", "Extracted values are not explained or charted until you confirm each one against the original report.")}
+          action={
+            <Button
+              label={t("preview.review", "Open extraction review")}
+              variant="secondary"
+              size="sm"
+              icon="edit"
+              onPress={() => router.push({ pathname: "/(patient)/extraction-review", params: { documentId: id } } as any)}
+            />
+          }
+        />
+      ) : null}
 
       {previewUri && !imageFailed ? (
-        <Image source={{ uri: previewUri }} accessibilityLabel={t("preview.imageLabel", "Scanned document preview")}
-          onError={() => setPreview({ key: previewKey, uri: previewUri, failed: true })} resizeMode="contain"
-          style={{ width: "100%", height: 420, borderRadius: radius.lg, backgroundColor: theme.surfaceMuted }} />
+        <Card padding="sm">
+          <Image
+            source={{ uri: previewUri }}
+            accessibilityLabel={t("preview.imageLabel", "Scanned document preview")}
+            onError={() => setPreview({ key: previewKey, uri: previewUri, failed: true })}
+            resizeMode="contain"
+            style={{ width: "100%", height: 420, borderRadius: radius.md, backgroundColor: theme.surfaceMuted }}
+          />
+        </Card>
       ) : (
         <Card>
-          <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
+            <Badge label={isPdf ? t("preview.pdfBadge", "PDF in vault") : t("preview.fileBadge", "File in vault")} tone="neutral" icon="lock" />
+          </View>
+          <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: fontFace.semibold }}>
             {isPdf ? t("preview.pdfTitle", "PDF stored in encrypted vault") : t("preview.fileTitle", "File stored in encrypted vault")}
           </Text>
-          <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
+          <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
             {imageFailed
               ? t("preview.imageFailed", "The preview could not be rendered from the encrypted vault on this device. The document record and extracted values below are still available; verify against the original report.")
               : isPdf
                 ? t("preview.pdfBody", "The original PDF stays encrypted in the vault. Page preview renders on-device after biometric unlock in a device build; use the extracted values below and verify against the original report.")
                 : t("preview.fileBody", "This file type has no inline preview, or preview is unavailable in this build. Its record and extracted values are below.")}
           </Text>
-          <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-            SHA-256: {String(doc.sha256 ?? "").slice(0, 16)}…
-          </Text>
         </Card>
       )}
 
-      <SectionTitle title={t("preview.values", "Extracted values")}
-        subtitle={t("preview.valuesSub", "Only confirmed values are explained or charted.")} />
+      <SectionHeader
+        title={t("preview.values", "Extracted values")}
+        count={obsQuery.isLoading ? undefined : observations.length}
+        subtitle={t("preview.valuesSub", "Only confirmed values are explained or charted.")}
+      />
       {obsQuery.isLoading ? <LoadingRows rows={2} />
         : observations.length === 0 ? (
-          <EmptyState title={t("preview.noValues", "No values extracted")}
+          <EmptyState
+            icon="lab"
+            title={t("preview.noValues", "No values extracted")}
             body={t("preview.noValuesBody", "OCR may be unavailable for this file, or no lab values were recognized. You can enter values manually in extraction review — Medora will not invent them.")}
             actionLabel={t("preview.review", "Open extraction review")}
-            onAction={() => router.push({ pathname: "/(patient)/extraction-review", params: { documentId: id } } as any)} />
-        ) : observations.map((o: any) => (
-          <ListRow key={o.id} title={`${o.name}: ${o.value} ${o.unit}`}
-            subtitle={referenceRangeText(o.referenceLow, o.referenceHigh, o.unit)}
-            meta={`${o.validationState} · ${o.provenance}`}
-            right={<Badge label={flagLabel(flagObservation(o))} tone={flagTone(flagObservation(o))} />} />
-        ))}
+            onAction={() => router.push({ pathname: "/(patient)/extraction-review", params: { documentId: id } } as any)}
+          />
+        ) : (
+          <View style={{ gap: spacing[100] }}>
+            {observations.map((o: any) => {
+              const flag = flagObservation(o);
+              return (
+                <ListItem
+                  key={o.id}
+                  icon="lab"
+                  title={`${o.name}: ${o.value} ${o.unit}`}
+                  subtitle={referenceRangeText(o.referenceLow, o.referenceHigh, o.unit)}
+                  meta={`${o.validationState} · ${o.provenance}`}
+                  right={<Badge label={flagLabel(flag)} tone={flagTone(flag)} />}
+                />
+              );
+            })}
+          </View>
+        )}
 
+      <SectionHeader title={t("preview.actions", "Actions")} />
       <View style={{ gap: spacing[100] }}>
-        <Button label={t("preview.review", "Open extraction review")} variant="secondary"
-          onPress={() => router.push({ pathname: "/(patient)/extraction-review", params: { documentId: id } } as any)} />
-        <Button label={t("preview.labResults", "Lab results and trends")} variant="secondary"
-          onPress={() => router.push("/(patient)/lab-results" as any)} />
-        <Button label={t("preview.share", "Share confirmed summary")} variant="secondary" onPress={shareSummary} />
-        <Button label={t("common.delete", "Delete document")} variant="danger" onPress={remove} />
+        <Button
+          label={t("preview.review", "Open extraction review")}
+          variant="secondary"
+          icon="edit"
+          onPress={() => router.push({ pathname: "/(patient)/extraction-review", params: { documentId: id } } as any)}
+        />
+        <Button
+          label={t("preview.labResults", "Lab results and trends")}
+          variant="secondary"
+          icon="lab"
+          onPress={() => router.push("/(patient)/lab-results" as any)}
+        />
+        <Button
+          label={t("preview.share", "Share confirmed summary")}
+          variant="secondary"
+          icon="share"
+          onPress={shareSummary}
+        />
+        <Button label={t("common.delete", "Delete document")} variant="danger" icon="trash" onPress={remove} />
       </View>
     </Screen>
   );

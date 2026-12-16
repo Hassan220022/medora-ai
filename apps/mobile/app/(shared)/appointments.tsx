@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from "react";
-import { Text } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { textStyles } from "@medora/design-system";
-import { Badge, Button, Card, EmptyState, ListRow, Screen, SectionTitle, TextField } from "../../src/ui/components";
-import { useTheme } from "../../src/theme/ThemeProvider";
+import { spacing } from "@medora/design-system";
+import {
+  Badge, Banner, Button, Card, EmptyState, HeroHeader, InlineAlert, ListItem, Screen,
+  SectionHeader, TextField,
+} from "../../src/ui/components";
 import { newId, nowIso, repo, useApp, useEncounters, usePatientScope } from "../../src/features/hooks";
 import { LoadingRows } from "../../src/features/common";
 import { errorMessage, formatDateTime, isOfflineError, titleCase } from "../../src/features/format";
@@ -25,7 +27,6 @@ type FormValues = z.infer<typeof schema>;
 export default function Appointments() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { theme } = useTheme();
   const app = useApp();
   const { scopeId } = usePatientScope();
   const encounters = useEncounters(scopeId);
@@ -83,62 +84,95 @@ export default function Appointments() {
   };
 
   return (
-    <Screen title={t("shared.appointments", "Appointments")}
-      subtitle={app.localOnly
-        ? t("appointments.localSub", "Local-only mode: appointments live on this device. Booking with clinics is a connected feature.")
-        : t("appointments.sub", "Local appointments plus connected-service appointments when available.")}>
+    <Screen>
+      <HeroHeader
+        icon="calendar"
+        eyebrow={app.localOnly ? t("localOnly.on", "Local-only on") : undefined}
+        title={t("shared.appointments", "Appointments")}
+        subtitle={app.localOnly
+          ? t("appointments.localSub", "Local-only mode: appointments live on this device. Booking with clinics is a connected feature.")
+          : t("appointments.sub", "Local appointments plus connected-service appointments when available.")}
+        badge={sorted.length ? `${sorted.length} ${t("appointments.savedCount", "saved")}` : t("appointments.emptyBadge", "None yet")}
+        badgeTone={sorted.length ? "accent" : "neutral"}
+      />
+
       {encounters.isLoading ? <LoadingRows rows={2} />
         : sorted.length === 0 ? (
-          <EmptyState title={t("appointments.emptyTitle", "No appointments yet")}
+          <EmptyState
+            icon="calendar"
+            title={t("appointments.emptyTitle", "No appointments yet")}
             body={t("appointments.emptyBody", "Add a visit below, then prepare questions from your confirmed records.")}
-            actionLabel={t("home.visitPrep", "Prepare a visit")} onAction={() => router.push("/(patient)/visit-prep" as any)} />
-        ) : sorted.map((e: any) => (
-          <ListRow key={e.id} title={e.title}
-            subtitle={[e.startsAt ? formatDateTime(e.startsAt) : null, e.clinicianName, e.location].filter(Boolean).join(" · ")}
-            meta={titleCase(e.status)}
-            right={e.status === "scheduled"
-              ? <Button label={t("appointments.complete", "Complete")} variant="ghost" onPress={() => setStatus(e, "completed")} />
-              : <Badge label={titleCase(e.status)} tone={e.status === "completed" ? "success" : "neutral"} />} />
-        ))}
+            actionLabel={t("home.visitPrep", "Prepare a visit")}
+            onAction={() => router.push("/(patient)/visit-prep" as any)}
+          />
+        ) : (
+          <View style={{ gap: spacing[75] }}>
+            {sorted.map((e: any) => (
+              <ListItem
+                key={e.id}
+                icon="calendar"
+                iconTone={e.status === "completed" ? "success" : "accent"}
+                title={e.title}
+                subtitle={[e.startsAt ? formatDateTime(e.startsAt) : null, e.clinicianName, e.location].filter(Boolean).join(" · ")}
+                meta={titleCase(e.status)}
+                right={e.status === "scheduled"
+                  ? <Button label={t("appointments.complete", "Complete")} variant="ghost" size="sm" icon="check" onPress={() => setStatus(e, "completed")} />
+                  : <Badge label={titleCase(e.status)} tone={e.status === "completed" ? "success" : "neutral"} />}
+              />
+            ))}
+          </View>
+        )}
 
       {!app.localOnly && remoteList.length ? (
         <>
-          <SectionTitle title={t("appointments.connected", "Connected appointments")} />
-          {remoteList.map((a: any, i: number) => (
-            <ListRow key={a.id ?? i} title={a.title ?? t("appointments.visit", "Visit")}
-              subtitle={[a.startsAt ? formatDateTime(a.startsAt) : null, a.clinicianName, a.location].filter(Boolean).join(" · ")} />
-          ))}
+          <SectionHeader title={t("appointments.connected", "Connected appointments")} icon="globe" />
+          <View style={{ gap: spacing[75] }}>
+            {remoteList.map((a: any, i: number) => (
+              <ListItem
+                key={a.id ?? i}
+                icon="globe"
+                iconTone="accent"
+                title={a.title ?? t("appointments.visit", "Visit")}
+                subtitle={[a.startsAt ? formatDateTime(a.startsAt) : null, a.clinicianName, a.location].filter(Boolean).join(" · ")}
+              />
+            ))}
+          </View>
         </>
       ) : null}
       {!app.localOnly && remote.isError ? (
-        <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-          {isOfflineError(remote.error)
+        <Banner
+          tone="warning"
+          icon="wifi-off"
+          body={isOfflineError(remote.error)
             ? t("appointments.remoteOffline", "Offline — connected appointments cannot be refreshed. Local appointments above are complete.")
             : t("appointments.remoteError", "Connected appointments could not be loaded. Local appointments above are unaffected.")}
-        </Text>
+        />
       ) : null}
 
-      <SectionTitle title={t("appointments.addTitle", "Add appointment")} />
-      <Card>
+      <SectionHeader title={t("appointments.addTitle", "Add appointment")} icon="plus" />
+      <Card padding="lg">
         <Controller control={control} name="title" render={({ field }) => (
           <TextField label={t("appointments.title", "Title")} value={field.value} onChangeText={field.onChange}
-            error={formState.errors.title?.message} placeholder={t("appointments.titlePlaceholder", "e.g. Diabetes review")} autoCapitalize="sentences" />
+            error={formState.errors.title?.message} placeholder={t("appointments.titlePlaceholder", "e.g. Diabetes review")}
+            autoCapitalize="sentences" icon="note" />
         )} />
         <Controller control={control} name="startsAt" render={({ field }) => (
           <TextField label={t("appointments.when", "Date and time")} value={field.value} onChangeText={field.onChange}
-            error={formState.errors.startsAt?.message} placeholder="2026-12-20 10:30" autoCapitalize="none" />
+            error={formState.errors.startsAt?.message} placeholder="2026-12-20 10:30" autoCapitalize="none" icon="clock" />
         )} />
         <Controller control={control} name="clinicianName" render={({ field }) => (
-          <TextField label={t("appointments.clinician", "Clinician (optional)")} value={field.value ?? ""} onChangeText={field.onChange} autoCapitalize="words" />
+          <TextField label={t("appointments.clinician", "Clinician (optional)")} value={field.value ?? ""} onChangeText={field.onChange}
+            autoCapitalize="words" icon="stethoscope" />
         )} />
         <Controller control={control} name="location" render={({ field }) => (
-          <TextField label={t("appointments.location", "Location (optional)")} value={field.value ?? ""} onChangeText={field.onChange} autoCapitalize="words" />
+          <TextField label={t("appointments.location", "Location (optional)")} value={field.value ?? ""} onChangeText={field.onChange}
+            autoCapitalize="words" icon="building" />
         )} />
-        {notice ? <Badge label={notice} tone="success" /> : null}
-        {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, color: theme.danger, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
-        <Button label={t("appointments.add", "Add appointment")} loading={busy} onPress={handleSubmit(create)} />
+        {notice ? <Badge label={notice} tone="success" icon="check-circle" /> : null}
+        {error ? <InlineAlert tone="danger" body={error} /> : null}
+        <Button label={t("appointments.add", "Add appointment")} icon="plus" loading={busy} onPress={handleSubmit(create)} />
       </Card>
-      <Button label={t("home.visitPrep", "Prepare a visit")} variant="secondary"
+      <Button label={t("home.visitPrep", "Prepare a visit")} variant="secondary" icon="checklist"
         onPress={() => router.push("/(patient)/visit-prep" as any)} />
     </Screen>
   );

@@ -1,14 +1,13 @@
 import React, { useState } from "react";
-import { Text } from "react-native";
+import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { textStyles } from "@medora/design-system";
-import { Badge, Button, Card, Screen, TextField } from "../../src/ui/components";
-import { useTheme } from "../../src/theme/ThemeProvider";
+import { spacing } from "@medora/design-system";
+import { Banner, Button, Card, Screen, SectionHeader, TextField } from "../../src/ui/components";
 import { nowIso, repo, useApp } from "../../src/features/hooks";
 import { errorMessage } from "../../src/features/format";
 
@@ -22,7 +21,6 @@ type FormValues = z.infer<typeof schema>;
 export default function CreatePatient() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { theme } = useTheme();
   const app = useApp();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -53,29 +51,80 @@ export default function CreatePatient() {
   };
 
   return (
-    <Screen title={t("doctor.newPatient", "New patient")}
-      subtitle={t("doctor.createSub", "Creates an isolated local scope. Records, AI context and retrieval never cross patient boundaries.")}>
-      {app.demoMode ? <Badge label="SYNTHETIC DEMO MODE — use synthetic patients only" tone="warning" /> : null}
+    <Screen
+      eyebrow={t("doctor.intake", "Patient intake")}
+      title={t("doctor.newPatient", "New patient")}
+      subtitle={t("doctor.createSub", "Creates an isolated local scope. Records, AI context and retrieval never cross patient boundaries.")}
+      footer={
+        <Button
+          label={t("doctor.create", "Create patient scope")}
+          icon="plus"
+          loading={busy}
+          onPress={handleSubmit(create)}
+        />
+      }
+    >
+      {app.demoMode ? (
+        <Banner
+          tone="warning"
+          icon="warning"
+          title="SYNTHETIC DEMO MODE"
+          body={t("doctor.demoCreateBody", "Use synthetic patients only. Do not enter real patient data in demo mode.")}
+        />
+      ) : null}
+
+      <SectionHeader title={t("doctor.identity", "Identity")} overline={t("doctor.step1", "Step 1")} />
       <Card>
         <Controller control={control} name="displayName" render={({ field }) => (
-          <TextField label={t("doctor.patientName", "Patient display name")} value={field.value} onChangeText={field.onChange}
-            error={formState.errors.displayName?.message} autoCapitalize="words" />
+          <TextField
+            label={t("doctor.patientName", "Patient display name")}
+            value={field.value}
+            onChangeText={field.onChange}
+            error={formState.errors.displayName?.message}
+            autoCapitalize="words"
+            icon="user"
+          />
         )} />
         <Controller control={control} name="dateOfBirth" render={({ field }) => (
-          <TextField label={t("doctor.dob", "Date of birth (optional)")} value={field.value ?? ""} onChangeText={field.onChange}
-            error={formState.errors.dateOfBirth?.message} placeholder="YYYY-MM-DD" autoCapitalize="none"
-            helper={t("doctor.dobHelper", "Stored only in the encrypted local vault.")} />
+          <TextField
+            label={t("doctor.dob", "Date of birth (optional)")}
+            value={field.value ?? ""}
+            onChangeText={field.onChange}
+            error={formState.errors.dateOfBirth?.message}
+            placeholder="YYYY-MM-DD"
+            autoCapitalize="none"
+            icon="calendar"
+            helper={t("doctor.dobHelper", "Stored only in the encrypted local vault.")}
+          />
         )} />
-        <Controller control={control} name="notes" render={({ field }) => (
-          <TextField label={t("doctor.scopeNotes", "Scope notes (optional)")} value={field.value ?? ""} onChangeText={field.onChange}
-            multiline placeholder={t("doctor.scopeNotesPlaceholder", "e.g. Referred for lab review")} />
-        )} />
-        {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, color: theme.danger, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
-        <Button label={t("doctor.create", "Create patient scope")} loading={busy} onPress={handleSubmit(create)} />
       </Card>
-      <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-        {t("doctor.createNote", "Synthetic data only until clinical and data governance approve real patient data on this device.")}
-      </Text>
+
+      <SectionHeader title={t("doctor.context", "Clinical context")} overline={t("doctor.step2", "Step 2")} />
+      <Card>
+        <Controller control={control} name="notes" render={({ field }) => (
+          <TextField
+            label={t("doctor.scopeNotes", "Scope notes (optional)")}
+            value={field.value ?? ""}
+            onChangeText={field.onChange}
+            multiline
+            icon="note"
+            placeholder={t("doctor.scopeNotesPlaceholder", "e.g. Referred for lab review")}
+          />
+        )} />
+      </Card>
+
+      <Banner
+        tone="accent"
+        icon="lock"
+        title={t("doctor.privacyTitle", "Privacy and consent")}
+        body={t("doctor.createNote", "Synthetic data only until clinical and data governance approve real patient data on this device.")}
+      />
+
+      {error ? (
+        <View style={{ gap: spacing[50] }}>
+          <Banner tone="danger" icon="alert-circle" title={t("doctor.createFailed", "Could not create this patient scope")} body={error} />
+        </View>
+      ) : null}
     </Screen>
   );
 }

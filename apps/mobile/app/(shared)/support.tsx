@@ -1,10 +1,13 @@
 import React, { useState } from "react";
-import { Linking, Text } from "react-native";
+import { Linking, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Constants from "expo-constants";
 import { POLICY_VERSION } from "@medora/medical-policy";
-import { textStyles } from "@medora/design-system";
-import { Badge, Button, Card, ListRow, Screen, SectionTitle, TextField } from "../../src/ui/components";
+import { fontFace, spacing, textStyles } from "@medora/design-system";
+import {
+  Badge, Banner, Button, Card, HeroHeader, ListItem, Screen, SectionHeader, TextField,
+} from "../../src/ui/components";
+import { Icon } from "../../src/ui/icons";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { useApp, useEngineStatus } from "../../src/features/hooks";
 import { engineStateLabel, titleCase } from "../../src/features/format";
@@ -38,32 +41,94 @@ export default function Support() {
   };
 
   return (
-    <Screen title={t("shared.support", "Support")}
-      subtitle={t("support.subtitle", "Help, safety reporting and version information. Never include health records in support messages.")}>
-      <ListRow title={t("support.version", "App version")} subtitle={String(version)} />
-      <ListRow title={t("support.policy", "Medical policy version")} subtitle={POLICY_VERSION} />
-      <ListRow title={t("model.state", "Engine state")} subtitle={engineStateLabel(state)} />
-      <ListRow title={t("doctor.role", "Role")} subtitle={`${titleCase(app.role)}${app.localOnly ? " · Local-only" : ""}${app.demoMode ? " · SYNTHETIC DEMO" : ""}`} />
+    <Screen>
+      <HeroHeader
+        icon="info"
+        title={t("shared.support", "Support")}
+        subtitle={t("support.subtitle", "Help, safety reporting and version information. Never include health records in support messages.")}
+        badge={String(version)}
+        badgeTone="neutral"
+      />
 
-      <SectionTitle title={t("support.faq", "Common questions")} />
-      {faqs.map((faq) => (
-        <Card key={faq.q} onPress={() => setOpen(open === faq.q ? null : faq.q)} accessibilityLabel={faq.q}>
-          <Text style={{ ...textStyles.title3, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>{faq.q}</Text>
-          {open === faq.q ? (
-            <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>{faq.a}</Text>
-          ) : null}
-        </Card>
-      ))}
+      <Banner
+        tone="danger"
+        icon="warning"
+        title={t("support.emergencyTitle", "Medora is not an emergency service")}
+        body={t("support.emergencyBody", "If this is an emergency, contact your local emergency number or go to the nearest emergency department. Medora cannot tell you that urgent care is unnecessary.")}
+      />
 
-      <SectionTitle title={t("support.contact", "Contact support")} />
-      <Card>
-        <Badge label={t("support.noPhi", "Do not include health records")} tone="warning" />
-        <TextField label={t("support.message", "Message")} value={message} onChangeText={setMessage} multiline
-          placeholder={t("support.messagePlaceholder", "Describe the issue without names, reports or values")} />
-        <Button label={t("support.send", "Email support")} disabled={!message.trim()}
-          onPress={() => contact("Medora support")} />
-        <Button label={t("support.safety", "Report a safety concern")} variant="secondary"
-          onPress={() => contact("Medora safety concern")} />
+      <SectionHeader title={t("support.about", "About this app")} icon="info" />
+      <View style={{ gap: spacing[75] }}>
+        <ListItem
+          icon="info"
+          iconTone="accent"
+          title={t("support.version", "App version")}
+          subtitle={String(version)}
+          right={<Badge label={String(version)} tone="neutral" />}
+        />
+        <ListItem
+          icon="shield"
+          iconTone="accent"
+          title={t("support.policy", "Medical policy version")}
+          subtitle={POLICY_VERSION}
+          right={<Badge label={POLICY_VERSION} tone="neutral" />}
+        />
+        <ListItem
+          icon="cpu"
+          iconTone={state === "ready" ? "success" : "warning"}
+          title={t("model.state", "Engine state")}
+          subtitle={engineStateLabel(state)}
+          right={<Badge label={engineStateLabel(state)} tone={state === "ready" ? "success" : "warning"} />}
+        />
+        <ListItem
+          icon="user"
+          iconTone="accent"
+          title={t("doctor.role", "Role")}
+          subtitle={`${titleCase(app.role)}${app.localOnly ? " · Local-only" : ""}${app.demoMode ? " · SYNTHETIC DEMO" : ""}`}
+          right={<Badge label={titleCase(app.role)} tone={app.demoMode ? "warning" : "neutral"} />}
+        />
+      </View>
+
+      <SectionHeader title={t("support.faq", "Common questions")} icon="book" />
+      <View style={{ gap: spacing[75] }}>
+        {faqs.map((faq) => (
+          <Card key={faq.q} onPress={() => setOpen(open === faq.q ? null : faq.q)} accessibilityLabel={faq.q} padding="lg">
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[100] }}>
+              <Text style={{ ...textStyles.title3, fontWeight: "600", color: theme.text, fontFamily: fontFace.semibold, flex: 1 }}>
+                {faq.q}
+              </Text>
+              <Icon name={open === faq.q ? "chevron-down" : "caret-right"} size={18} color={theme.textMuted} />
+            </View>
+            {open === faq.q ? (
+              <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>{faq.a}</Text>
+            ) : null}
+          </Card>
+        ))}
+      </View>
+
+      <SectionHeader title={t("support.contact", "Contact support")} icon="send" />
+      <Card padding="lg">
+        <Badge label={t("support.noPhi", "Do not include health records")} tone="warning" icon="warning" />
+        <TextField
+          label={t("support.message", "Message")}
+          value={message}
+          onChangeText={setMessage}
+          multiline
+          icon="note"
+          placeholder={t("support.messagePlaceholder", "Describe the issue without names, reports or values")}
+        />
+        <Button
+          label={t("support.send", "Email support")}
+          icon="send"
+          disabled={!message.trim()}
+          onPress={() => contact("Medora support")}
+        />
+        <Button
+          label={t("support.safety", "Report a safety concern")}
+          variant="secondary"
+          icon="warning"
+          onPress={() => contact("Medora safety concern")}
+        />
       </Card>
     </Screen>
   );
