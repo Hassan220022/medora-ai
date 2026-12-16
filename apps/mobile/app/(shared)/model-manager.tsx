@@ -559,7 +559,7 @@ export default function ModelManager() {
             icon="download"
             iconTone={diag?.nativeDownloaderAvailable ? "success" : "warning"}
             title={t("model.nativeDownloaderLabel", "Native downloader")}
-            subtitle="MedoraModelDownload"
+            subtitle="Background chunked transfer"
             right={
               <Badge
                 label={diag?.nativeDownloaderAvailable ? t("model.ready", "Ready") : t("model.unavailable", "Unavailable")}
@@ -584,7 +584,7 @@ export default function ModelManager() {
           <ListItem
             icon="key"
             iconTone={diag?.releaseKeyConfigured ? "success" : diag?.nativeDownloaderAvailable ? "warning" : "neutral"}
-            title={t("model.releaseKeyLabel", "Release signing key (Ed25519)")}
+            title={t("model.releaseKeyLabel", "Signing key")}
             subtitle={releaseKeySubtitle}
             right={
               <Badge
