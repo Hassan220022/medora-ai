@@ -104,6 +104,44 @@ def test_me_requires_auth(client):
     assert response.status_code == 401, response.text
 
 
+def test_identity_sync_sets_rls_identity_before_flush(client, monkeypatch):
+    """P0 regression: app.identity_id must be set before any identity flush.
+
+    On Neon, identities_update requires id = current_setting('app.identity_id');
+    a flush before the setting makes the UPDATE match 0 rows (StaleDataError).
+    SQLite does not enforce RLS, so we assert the call ordering directly.
+    """
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session as SASession
+
+    from app.domain.models import Identity
+    from app.repositories import repositories as repo
+
+    state: dict[str, Any] = {"identity_id": None, "violations": []}
+
+    def fake_set_rls_setting(session, name, value):
+        if name == "app.identity_id":
+            state["identity_id"] = value
+
+    monkeypatch.setattr(repo, "set_rls_setting", fake_set_rls_setting)
+
+    def before_flush(session, flush_context, instances):
+        for obj in list(session.new) + list(session.dirty):
+            if isinstance(obj, Identity) and state["identity_id"] != obj.id:
+                state["violations"].append((obj.id, state["identity_id"]))
+
+    event.listen(SASession, "before_flush", before_flush)
+    try:
+        me(client, "rls-order-subject", roles=("patient",))
+        # Second login updates the existing identity (the 500 path).
+        me(client, "rls-order-subject", roles=("clinician",))
+    finally:
+        event.remove(SASession, "before_flush", before_flush)
+
+    assert state["identity_id"] is not None
+    assert state["violations"] == []
+
+
 def test_me_shape(client):
     body = me(client, "patient-a")
     assert body["id"]
