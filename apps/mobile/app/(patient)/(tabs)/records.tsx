@@ -7,11 +7,11 @@ import { spacing } from "@medora/design-system";
 import {
   Button, EmptyState, ErrorState, FilterChips, IconButton, ListItem, MetricRow,
   Screen, SectionHeader, SegmentedControl, TextField, type BadgeTone,
-} from "../../src/ui/components";
-import type { IconName } from "../../src/ui/icons";
-import { repo, useDocuments, usePatientScope } from "../../src/features/hooks";
-import { confirmAction, LoadingRows } from "../../src/features/common";
-import { documentKindLabel, errorMessage, extractionStateLabel, formatDate } from "../../src/features/format";
+} from "../../../src/ui/components";
+import type { IconName } from "../../../src/ui/icons";
+import { repo, useDocuments, usePatientScope } from "../../../src/features/hooks";
+import { confirmAction, LoadingRows } from "../../../src/features/common";
+import { documentKindLabel, errorMessage, extractionStateLabel, formatDate } from "../../../src/features/format";
 
 const KINDS = ["all", "lab_report", "medical_letter", "prescription", "imaging_report", "other"] as const;
 type KindFilter = (typeof KINDS)[number];

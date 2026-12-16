@@ -6,12 +6,12 @@ import { useTranslation } from "react-i18next";
 import { fontFace, spacing, textStyles } from "@medora/design-system";
 import {
   ActionChip, Badge, Banner, Card, EmptyState, IconButton, Screen, Skeleton, TextField,
-} from "../../src/ui/components";
-import { useTheme } from "../../src/theme/ThemeProvider";
-import { aiService, newId, nowIso, repo, runAi, useApp, usePatientScope } from "../../src/features/hooks";
-import { AiResultView, EngineBanner, LoadingRows } from "../../src/features/common";
-import { errorMessage } from "../../src/features/format";
-import type { AiResult } from "../../src/shared/types";
+} from "../../../src/ui/components";
+import { useTheme } from "../../../src/theme/ThemeProvider";
+import { aiService, newId, nowIso, repo, runAi, useApp, usePatientScope } from "../../../src/features/hooks";
+import { AiResultView, EngineBanner, LoadingRows } from "../../../src/features/common";
+import { errorMessage } from "../../../src/features/format";
+import type { AiResult } from "../../../src/shared/types";
 
 export default function Chat() {
   const router = useRouter();

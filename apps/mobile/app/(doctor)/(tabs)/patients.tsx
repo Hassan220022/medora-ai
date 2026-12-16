@@ -7,10 +7,10 @@ import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
   Badge, Banner, Button, Card, EmptyState, ErrorState, Screen, SectionHeader,
   SkeletonCard, TextField,
-} from "../../src/ui/components";
-import { useTheme } from "../../src/theme/ThemeProvider";
-import { repo, useApp, usePatientScope } from "../../src/features/hooks";
-import { errorMessage, formatDate, initials } from "../../src/features/format";
+} from "../../../src/ui/components";
+import { useTheme } from "../../../src/theme/ThemeProvider";
+import { repo, useApp, usePatientScope } from "../../../src/features/hooks";
+import { errorMessage, formatDate, initials } from "../../../src/features/format";
 
 export default function Patients() {
   const router = useRouter();

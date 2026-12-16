@@ -6,13 +6,13 @@ import { useTranslation } from "react-i18next";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
   Badge, Button, Card, ListItem, Screen, SectionHeader, TextField,
-} from "../../src/ui/components";
-import type { IconName } from "../../src/ui/icons";
-import { useTheme } from "../../src/theme/ThemeProvider";
-import { nowIso, repo, useApp, usePatientScope } from "../../src/features/hooks";
-import { confirmAction, DemoSeedButton } from "../../src/features/common";
-import { errorMessage, initials, titleCase } from "../../src/features/format";
-import * as authModule from "../../src/api/auth";
+} from "../../../src/ui/components";
+import type { IconName } from "../../../src/ui/icons";
+import { useTheme } from "../../../src/theme/ThemeProvider";
+import { nowIso, repo, useApp, usePatientScope } from "../../../src/features/hooks";
+import { confirmAction, DemoSeedButton } from "../../../src/features/common";
+import { errorMessage, initials, titleCase } from "../../../src/features/format";
+import * as authModule from "../../../src/api/auth";
 
 const auth: any = authModule as any;
 

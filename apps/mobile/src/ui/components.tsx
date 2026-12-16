@@ -4,7 +4,7 @@ import {
   Switch, Text, TextInput, View,
   type ImageSourcePropType, type StyleProp, type TextStyle, type ViewStyle,
 } from "react-native";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { GlassContainer, GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { useCanGoBack, useRouter, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
@@ -69,16 +69,13 @@ function toneIcon(tone: Tone): IconName {
     default: return "info";
   }
 }
-function cardPalette(theme: Theme, variant: CardVariant): { bg: string; border: string; shadow?: ViewStyle } {
+function cardPalette(theme: Theme, variant: CardVariant): { bg: string; border: string } {
   switch (variant) {
     case "muted": return { bg: theme.surfaceMuted, border: theme.border };
     case "accent": return { bg: theme.accentSoft, border: theme.accent };
     case "warning": return { bg: theme.warningSoft, border: theme.warning };
     case "danger": return { bg: theme.dangerSoft, border: theme.danger };
-    case "elevated": return {
-      bg: theme.surfaceElevated, border: theme.border,
-      shadow: { shadowColor: theme.shadow, shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
-    };
+    case "elevated": return { bg: theme.surfaceElevated, border: theme.border };
     default: return { bg: theme.surface, border: theme.border };
   }
 }
@@ -150,31 +147,52 @@ export function GlassSurface(props: {
   );
 }
 
-/** Soft, wide iOS-style elevation (kept subtle: 6% light, 28% dark). */
-function glassShadow(theme: Theme, elevated = false): ViewStyle {
+/** Soft elevation for opaque content surfaces. Shadows only on light mode. */
+function contentElevation(theme: Theme, scheme: "light" | "dark", elevated = false): ViewStyle {
   return {
-    shadowColor: theme.shadow,
-    shadowOpacity: elevated ? 0.12 : 0.07,
-    shadowRadius: elevated ? 22 : 14,
-    shadowOffset: { width: 0, height: elevated ? 10 : 6 },
-    elevation: elevated ? 4 : 2,
+    ...(scheme === "light"
+      ? {
+          shadowColor: theme.shadow,
+          shadowOpacity: elevated ? 0.07 : 0.04,
+          shadowRadius: elevated ? 16 : 10,
+          shadowOffset: { width: 0, height: elevated ? 6 : 3 },
+        }
+      : {}),
+    elevation: elevated ? 2 : 1,
   };
 }
 
-/** Absolute-fill glass backdrop placed behind interactive/opaque content. */
-function GlassBackdrop(props: { radius: number; elevated?: boolean; style?: StyleProp<ViewStyle> }) {
-  const { theme } = useTheme();
-  return (
-    <GlassSurface
-      glassStyle="regular"
-      edge="all"
-      style={[
-        StyleSheet.absoluteFill,
-        { borderRadius: props.radius, ...glassShadow(theme, props.elevated) },
-        props.style,
-      ]}
-    />
-  );
+/** Floating shadow for the Liquid Glass navigation/control layer. */
+function floatingElevation(theme: Theme, scheme: "light" | "dark"): ViewStyle {
+  return {
+    ...(scheme === "light"
+      ? {
+          shadowColor: theme.shadow,
+          shadowOpacity: 0.1,
+          shadowRadius: 20,
+          shadowOffset: { width: 0, height: 8 },
+        }
+      : {}),
+    elevation: 6,
+  };
+}
+
+/**
+ * Groups adjacent floating glass controls so iOS 26 can merge/morph them.
+ * Falls back to a plain View where Liquid Glass is unavailable.
+ */
+function GlassGroup(props: {
+  children?: React.ReactNode; style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string; spacing?: number;
+}) {
+  if (liquidGlassEnabled()) {
+    return (
+      <GlassContainer spacing={props.spacing} accessibilityLabel={props.accessibilityLabel} style={props.style}>
+        {props.children}
+      </GlassContainer>
+    );
+  }
+  return <View accessibilityLabel={props.accessibilityLabel} style={props.style}>{props.children}</View>;
 }
 function isImageSource(value: unknown): value is ImageSourcePropType {
   return typeof value === "number" || (typeof value === "object" && value !== null && "uri" in (value as object));
@@ -183,15 +201,17 @@ function isImageSource(value: unknown): value is ImageSourcePropType {
 /* ---------------- Screen ---------------- */
 const ROOT_TAB_KEYS = new Set([
   "(patient)",
-  "(patient)/index",
-  "(patient)/chat",
-  "(patient)/records",
-  "(patient)/profile",
+  "(patient)/(tabs)",
+  "(patient)/(tabs)/index",
+  "(patient)/(tabs)/chat",
+  "(patient)/(tabs)/records",
+  "(patient)/(tabs)/profile",
   "(doctor)",
-  "(doctor)/index",
-  "(doctor)/patients",
-  "(doctor)/workspace",
-  "(doctor)/settings",
+  "(doctor)/(tabs)",
+  "(doctor)/(tabs)/index",
+  "(doctor)/(tabs)/patients",
+  "(doctor)/(tabs)/workspace",
+  "(doctor)/(tabs)/settings",
   "(onboarding)/welcome",
 ]);
 
@@ -202,7 +222,7 @@ export function Screen(props: {
   footer?: React.ReactNode; contentPadding?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const canGoBackNav = useCanGoBack();
@@ -211,35 +231,49 @@ export function Screen(props: {
   const isTabRoot = ROOT_TAB_KEYS.has(routeKey);
   const wantsBack = props.back ?? props.showBack ?? (!isTabRoot && canGoBackNav);
   const scroll = props.scroll !== false;
+  const liquid = liquidGlassEnabled();
   const topPad = Math.max(insets.top + spacing[75], spacing[200]);
   const bottomPad = props.footer
-    ? spacing[300]
+    ? Math.max(insets.bottom, spacing[100]) + 160
     : props.scroll === false
       ? Math.max(insets.bottom, spacing[200])
-      : insets.bottom + spacing[800];
+      : insets.bottom + spacing[900];
   const gutter = props.contentPadding ?? spacing[200];
 
   const header = props.title || props.eyebrow || wantsBack || props.headerRight ? (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
       {wantsBack ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-          hitSlop={spacing[75]}
-          onPress={() => router.back()}
-          style={({ pressed }) => ({
-            width: minTouchTarget,
-            height: minTouchTarget,
+        <GlassSurface
+          glassStyle="regular"
+          interactive
+          edge="all"
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: radius.full,
             marginLeft: -spacing[100],
             marginTop: -spacing[75],
             alignItems: "center",
             justifyContent: "center",
-            borderRadius: radius.full,
-            backgroundColor: pressed ? theme.surfaceMuted : "transparent",
-          })}
+          }}
         >
-          <Icon name="caret-left" size={22} color={theme.text} />
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={spacing[75]}
+            onPress={() => router.back()}
+            style={({ pressed }) => ({
+              width: 44,
+              height: 44,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: radius.full,
+              opacity: pressed ? 0.65 : 1,
+            })}
+          >
+            <Icon name="caret-left" size={22} color={theme.text} />
+          </Pressable>
+        </GlassSurface>
       ) : null}
       <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
         {props.eyebrow ? <Text style={caps(theme.accent)}>{props.eyebrow}</Text> : null}
@@ -250,7 +284,11 @@ export function Screen(props: {
         ) : null}
         {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
       </View>
-      {props.headerRight ? <View style={{ alignSelf: "center" }}>{props.headerRight}</View> : null}
+      {props.headerRight ? (
+        <GlassGroup style={{ alignSelf: "center", flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
+          {props.headerRight}
+        </GlassGroup>
+      ) : null}
     </View>
   ) : null;
 
@@ -275,11 +313,33 @@ export function Screen(props: {
     </View>
   );
 
+  const statusBarCap = insets.top > 0 ? (
+    <View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        height: insets.top,
+        zIndex: 30,
+        elevation: 12,
+      }}
+    >
+      {liquid ? (
+        <GlassSurface glassStyle="regular" edge="none" style={{ flex: 1 }} />
+      ) : (
+        <View style={{ flex: 1, backgroundColor: theme.background, opacity: 0.94 }} />
+      )}
+    </View>
+  ) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       {scroll ? (
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
+          contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -287,22 +347,37 @@ export function Screen(props: {
         </ScrollView>
       ) : inner}
       {props.footer ? (
-        <GlassSurface
-          glassStyle="regular"
-          edge="top"
+        <View
+          pointerEvents="box-none"
           style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: Math.max(insets.bottom, spacing[100]),
             paddingHorizontal: gutter,
-            paddingTop: spacing[100],
-            paddingBottom: Math.max(insets.bottom, spacing[100]),
-            borderTopLeftRadius: radius["2xl"],
-            borderTopRightRadius: radius["2xl"],
+            zIndex: 20,
           }}
         >
-          <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center", gap: spacing[75] }}>
-            {props.footer}
-          </View>
-        </GlassSurface>
+          <GlassSurface
+            glassStyle="regular"
+            edge="all"
+            style={{
+              width: "100%",
+              maxWidth: contentMaxWidth,
+              alignSelf: "center",
+              borderRadius: radius["2xl"],
+              paddingHorizontal: spacing[200],
+              paddingVertical: spacing[100],
+              ...floatingElevation(theme, scheme),
+            }}
+          >
+            <View style={{ width: "100%", gap: spacing[75] }}>
+              {props.footer}
+            </View>
+          </GlassSurface>
+        </View>
       ) : null}
+      {statusBarCap}
     </View>
   );
 }
@@ -319,7 +394,7 @@ export function HeroHeader(props: {
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
   const tone = props.tone ?? "accent";
   const t = toneSet(theme, tone);
   const meta = props.meta ?? [];
@@ -336,8 +411,20 @@ export function HeroHeader(props: {
       : <View style={{ borderRadius: radius.xl, overflow: "hidden" }}>{props.illustration as React.ReactNode}</View>
     : null;
   return (
-    <View style={[{ borderRadius: radius["2xl"], padding: spacing[300], gap: spacing[100] }, props.style]}>
-      <GlassBackdrop radius={radius["2xl"]} elevated />
+    <View
+      style={[
+        {
+          borderRadius: radius["2xl"],
+          padding: spacing[300],
+          gap: spacing[100],
+          backgroundColor: theme.surfaceElevated,
+          borderWidth: 1,
+          borderColor: theme.border,
+          ...contentElevation(theme, scheme, true),
+        },
+        props.style,
+      ]}
+    >
       {illustration}
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
         {props.icon ? (
@@ -403,27 +490,25 @@ export function Card(props: {
   style?: StyleProp<ViewStyle>;
   variant?: CardVariant; padding?: "sm" | "md" | "lg";
 }) {
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
   const variant = props.variant ?? "default";
   const pad = props.padding === "sm" ? spacing[100] : props.padding === "lg" ? spacing[300] : spacing[200];
   const palette = cardPalette(theme, variant);
-  // `default` and `elevated` are Liquid Glass; semantic variants keep their
-  // tinted solid fill so warnings/errors stay unmistakable over glass.
-  const glassy = variant === "default" || variant === "elevated";
+  // Per Apple iOS 26 HIG, Liquid Glass belongs to the navigation/controls
+  // layer, not flat content cards. Content keeps opaque elevated surfaces so
+  // clinical text stays legible and optical refraction is visible as it scrolls
+  // beneath the glass tab bar and floating controls.
+  const elevated = variant === "elevated";
   const style: ViewStyle = {
     borderRadius: radius["2xl"],
     padding: pad,
     gap: spacing[100],
-    ...(glassy
-      ? {}
-      : { backgroundColor: palette.bg, borderColor: palette.border, borderWidth: 1, ...(palette.shadow ?? {}) }),
+    backgroundColor: palette.bg,
+    borderColor: palette.border,
+    borderWidth: 1,
+    ...(variant === "default" || elevated ? contentElevation(theme, scheme, elevated) : {}),
   };
-  const content = (
-    <>
-      {glassy ? <GlassBackdrop radius={radius["2xl"]} elevated={variant === "elevated"} /> : null}
-      {props.children}
-    </>
-  );
+  const content = <>{props.children}</>;
   if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
   return (
     <Pressable
@@ -538,30 +623,60 @@ export function ActionChip(props: {
   const { theme } = useTheme();
   const selected = !!props.selected;
   const fg = selected ? theme.onAccent : theme.text;
-  return (
-    <Pressable
-      accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityState={{ selected, disabled: !!props.disabled }}
-      onPress={props.onPress} disabled={!props.onPress || props.disabled}
-      style={({ pressed }) => [{
-        alignSelf: "flex-start",
-        minHeight: minTouchTarget, justifyContent: "center",
-        paddingHorizontal: spacing[200], paddingVertical: spacing[75],
-        borderRadius: radius.full,
-        backgroundColor: selected ? theme.accent : "transparent",
-        opacity: props.disabled ? 0.45 : pressed ? 0.85 : 1,
-        flexDirection: "row", alignItems: "center", gap: spacing[50],
-      }, props.style]}
-    >
-      {selected ? null : (
-        <GlassSurface glassStyle="regular" interactive edge="all" style={[StyleSheet.absoluteFill, { borderRadius: radius.full }]} />
-      )}
+  const content = (
+    <>
       {props.icon ? <Icon name={props.icon} size={16} color={fg} /> : null}
       <Text style={[txt(textStyles.body5, fg), { flexShrink: 1 }]}>{props.label}</Text>
       {props.count !== undefined ? (
         <Text style={txt(textStyles.caption5, selected ? theme.onAccent : theme.textMuted)}>{props.count}</Text>
       ) : null}
-    </Pressable>
+    </>
+  );
+  const contentStyle: ViewStyle = {
+    minHeight: minTouchTarget,
+    justifyContent: "center",
+    paddingHorizontal: spacing[200],
+    paddingVertical: spacing[75],
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing[50],
+  };
+  if (selected) {
+    return (
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
+        accessibilityState={{ selected, disabled: !!props.disabled }}
+        onPress={props.onPress} disabled={!props.onPress || props.disabled}
+        style={({ pressed }) => [{
+          alignSelf: "flex-start",
+          borderRadius: radius.full,
+          backgroundColor: theme.accent,
+          opacity: props.disabled ? 0.45 : pressed ? 0.85 : 1,
+        }, contentStyle, props.style]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+  return (
+    <GlassSurface
+      glassStyle="regular"
+      interactive
+      edge="all"
+      style={[
+        { alignSelf: "flex-start", borderRadius: radius.full, opacity: props.disabled ? 0.45 : 1 },
+        props.style,
+      ]}
+    >
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
+        accessibilityState={{ selected, disabled: !!props.disabled }}
+        onPress={props.onPress} disabled={!props.onPress || props.disabled}
+        style={({ pressed }) => [contentStyle, { opacity: pressed ? 0.85 : 1 }]}
+      >
+        {content}
+      </Pressable>
+    </GlassSurface>
   );
 }
 
@@ -590,19 +705,23 @@ export function FilterChips<T extends string>(props: {
   ));
   if (!scrollable) {
     return (
-      <View accessibilityLabel={props.accessibilityLabel} style={[{ flexDirection: "row", flexWrap: "wrap", gap: spacing[75] }, props.style]}>
+      <GlassGroup
+        accessibilityLabel={props.accessibilityLabel}
+        style={[{ flexDirection: "row", flexWrap: "wrap", gap: spacing[75] }, props.style]}
+      >
         {chips}
-      </View>
+      </GlassGroup>
     );
   }
   return (
     <ScrollView
       horizontal showsHorizontalScrollIndicator={false}
       accessibilityLabel={props.accessibilityLabel}
-      contentContainerStyle={{ gap: spacing[75], paddingRight: spacing[200] }}
       style={props.style}
     >
-      {chips}
+      <GlassGroup style={{ flexDirection: "row", gap: spacing[75], paddingRight: spacing[200] }}>
+        {chips}
+      </GlassGroup>
     </ScrollView>
   );
 }
@@ -714,7 +833,7 @@ export function MetricTile(props: {
   tone?: Tone; icon?: IconName; onPress?: () => void;
   accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
 }) {
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
   const tone = props.tone ?? "neutral";
   const t = toneSet(theme, tone);
   const valueColor = tone === "neutral" ? theme.text : t.fg;
@@ -731,23 +850,19 @@ export function MetricTile(props: {
       {props.hint ? <Text numberOfLines={2} style={txt(textStyles.caption5, theme.textMuted)}>{props.hint}</Text> : null}
     </>
   );
-  const glassy = tone === "neutral";
+  const neutral = tone === "neutral";
   const style: ViewStyle = {
     flex: 1,
     minWidth: 120,
     gap: spacing[50],
     borderRadius: radius.xl,
     padding: spacing[200],
-    ...(glassy
-      ? {}
-      : { borderWidth: 1, borderColor: t.border, backgroundColor: t.soft }),
+    borderWidth: 1,
+    borderColor: neutral ? theme.border : t.border,
+    backgroundColor: neutral ? theme.surface : t.soft,
+    ...(neutral ? contentElevation(theme, scheme) : {}),
   };
-  const body = (
-    <>
-      {glassy ? <GlassBackdrop radius={radius.xl} /> : null}
-      {content}
-    </>
-  );
+  const body = content;
   if (!props.onPress) return <View style={[style, props.style]}>{body}</View>;
   return (
     <Pressable
@@ -788,7 +903,7 @@ export function ListItem(props: {
   variant?: "default" | "muted";
   style?: StyleProp<ViewStyle>;
 }) {
-  const { theme } = useTheme();
+  const { theme, scheme } = useTheme();
   const t = toneSet(theme, props.iconTone ?? "accent");
   const showChevron = props.onPress && (props.showChevron ?? props.right === undefined);
   const content = (
@@ -819,6 +934,7 @@ export function ListItem(props: {
     backgroundColor: props.variant === "muted" ? theme.surfaceMuted : theme.surface,
     borderColor: theme.border, borderWidth: 1,
     borderRadius: radius.lg, padding: spacing[200],
+    ...(props.variant === "muted" ? {} : contentElevation(theme, scheme)),
   };
   if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
   return (
@@ -1284,13 +1400,11 @@ export interface GlassTabBarProps {
 }
 
 /**
- * Floating Liquid Glass tab bar used by the patient and doctor navigators.
- * Expo Router's `NativeTabs` was evaluated for iOS 26 and rejected: hidden
- * triggers are filtered out of the navigator and focusing a hidden route
- * redirects back to the initial tab, which would break every sub-route
- * (scanner, lab-results, medications, review-queue, ...). This bar keeps the
- * JS tab navigator (so `href: null` sub-routes keep working) and renders the
- * bar itself as a real native GlassView on iOS 26+.
+ * Floating Liquid Glass tab bar used on web and Android (and older iOS).
+ * On iOS 26+ the patient and doctor tab groups render Expo Router's real
+ * `NativeTabs` (system `UITabBarController` Liquid Glass), while sub-screens
+ * live in the parent Stack. This bar keeps the JS tab navigator fallback with
+ * the same native GlassView treatment.
  */
 export function GlassTabBar(props: GlassTabBarProps) {
   const { theme } = useTheme();

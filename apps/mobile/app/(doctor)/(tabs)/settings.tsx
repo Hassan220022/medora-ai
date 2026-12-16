@@ -5,12 +5,12 @@ import { useTranslation } from "react-i18next";
 import { spacing } from "@medora/design-system";
 import {
   Badge, Banner, Button, ListItem, Screen, SectionHeader, SummaryBanner,
-} from "../../src/ui/components";
-import type { IconName } from "../../src/ui/icons";
-import { useApp } from "../../src/features/hooks";
-import { confirmAction, DemoSeedButton, EngineBanner } from "../../src/features/common";
-import { titleCase } from "../../src/features/format";
-import * as authModule from "../../src/api/auth";
+} from "../../../src/ui/components";
+import type { IconName } from "../../../src/ui/icons";
+import { useApp } from "../../../src/features/hooks";
+import { confirmAction, DemoSeedButton, EngineBanner } from "../../../src/features/common";
+import { titleCase } from "../../../src/features/format";
+import * as authModule from "../../../src/api/auth";
 
 const auth: any = authModule as any;
 

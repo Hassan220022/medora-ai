@@ -8,15 +8,15 @@ import { fontFace, spacing, textStyles } from "@medora/design-system";
 import {
   Badge, Banner, Button, Card, EmptyState, MetricRow, Screen, SectionHeader,
   SegmentedControl, TextField,
-} from "../../src/ui/components";
-import { useTheme } from "../../src/theme/ThemeProvider";
+} from "../../../src/ui/components";
+import { useTheme } from "../../../src/theme/ThemeProvider";
 import {
   aiService, newId, nowIso, repo, runAi, useApp, useDocuments,
   useMedications, useObservations, usePatientScope,
-} from "../../src/features/hooks";
-import { AiResultView, EngineBanner } from "../../src/features/common";
-import { errorMessage } from "../../src/features/format";
-import type { AiResult } from "../../src/shared/types";
+} from "../../../src/features/hooks";
+import { AiResultView, EngineBanner } from "../../../src/features/common";
+import { errorMessage } from "../../../src/features/format";
+import type { AiResult } from "../../../src/shared/types";
 
 type Task = "summary" | "soap" | "questions";
 

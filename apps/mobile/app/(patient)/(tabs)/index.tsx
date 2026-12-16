@@ -6,15 +6,15 @@ import { flagObservation } from "@medora/contracts";
 import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
   Banner, Button, Card, EmptyState, HeroHeader, ListItem, MetricRow, Screen, SectionHeader,
-} from "../../src/ui/components";
-import { Icon, type IconName } from "../../src/ui/icons";
-import { useTheme } from "../../src/theme/ThemeProvider";
+} from "../../../src/ui/components";
+import { Icon, type IconName } from "../../../src/ui/icons";
+import { useTheme } from "../../../src/theme/ThemeProvider";
 import {
   useApp, useConversations, useDocuments, useEncounters, useEngineStatus,
   useMedications, useObservations, usePatientScope,
-} from "../../src/features/hooks";
-import { DemoSeedButton, EngineBanner, LoadingRows } from "../../src/features/common";
-import { documentKindLabel, engineStateLabel, extractionStateLabel, formatDate, formatDateTime } from "../../src/features/format";
+} from "../../../src/features/hooks";
+import { DemoSeedButton, EngineBanner, LoadingRows } from "../../../src/features/common";
+import { documentKindLabel, engineStateLabel, extractionStateLabel, formatDate, formatDateTime } from "../../../src/features/format";
 
 function QuickAction(props: {
   label: string; hint: string; icon: IconName; onPress: () => void; highlight?: boolean;

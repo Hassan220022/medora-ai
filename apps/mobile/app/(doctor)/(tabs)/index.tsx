@@ -7,12 +7,12 @@ import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import {
   Badge, Button, Card, EmptyState, HeroHeader, ListItem, MetricRow, Screen,
   SectionHeader, SkeletonCard,
-} from "../../src/ui/components";
-import { Icon, type IconName } from "../../src/ui/icons";
-import { useTheme } from "../../src/theme/ThemeProvider";
-import { repo, useApp, useNotes, usePatientScope } from "../../src/features/hooks";
-import { DemoSeedButton, EngineBanner, LoadingRows } from "../../src/features/common";
-import { formatDateTime, initials, titleCase } from "../../src/features/format";
+} from "../../../src/ui/components";
+import { Icon, type IconName } from "../../../src/ui/icons";
+import { useTheme } from "../../../src/theme/ThemeProvider";
+import { repo, useApp, useNotes, usePatientScope } from "../../../src/features/hooks";
+import { DemoSeedButton, EngineBanner, LoadingRows } from "../../../src/features/common";
+import { formatDateTime, initials, titleCase } from "../../../src/features/format";
 
 const QUICK_ACTIONS: { key: string; icon: IconName; route: string; labelKey: string; labelFallback: string; primary?: boolean }[] = [
   { key: "review", icon: "queue", route: "/(doctor)/review-queue", labelKey: "doctor.reviewQueue", labelFallback: "Review queue", primary: true },

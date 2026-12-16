@@ -1,18 +1,18 @@
 import React from "react";
-import { Tabs } from "expo-router";
-import type { ColorValue } from "react-native";
+import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { can } from "@medora/medical-policy";
-import { Screen, GlassTabBar } from "../../src/ui/components";
-import { Icon, type IconName } from "../../src/ui/icons";
+import { Screen } from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { useApp } from "../../src/features/hooks";
 import { RoleGate } from "../../src/features/common";
 
 /**
- * Doctor navigator — same Liquid Glass tab bar as the patient navigator.
- * See `apps/mobile/app/(patient)/_layout.tsx` for why the JS tab navigator is
- * kept (NativeTabs hidden triggers break sub-route navigation).
+ * Doctor navigator.
+ *
+ * Role gate wraps the whole Stack. The 4 tab screens live in `(doctor)/(tabs)`
+ * (NativeTabs on iOS 26+); every sub-screen is a sibling pushed onto this
+ * native Stack so swipe-back works and tab navigation stays intact.
  */
 export default function DoctorLayout() {
   const { theme } = useTheme();
@@ -29,40 +29,20 @@ export default function DoctorLayout() {
       </Screen>
     );
   }
-  const tab = (title: string, icon: IconName) => ({
-    title,
-    tabBarAccessibilityLabel: title,
-    tabBarIcon: ({ focused, color }: { focused: boolean; color: ColorValue | null }) => (
-      <Icon
-        name={icon}
-        size={20}
-        color={focused ? theme.accent : typeof color === "string" ? color : theme.textMuted}
-      />
-    ),
-  });
   return (
-    <Tabs
-      tabBar={(props) => <GlassTabBar {...(props as any)} />}
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: theme.background },
-      }}
-    >
-      <Tabs.Screen name="index" options={tab(t("tabs.home", "Home"), "home")} />
-      <Tabs.Screen name="patients" options={tab(t("tabs.patients", "Patients"), "patients")} />
-      <Tabs.Screen name="workspace" options={tab(t("tabs.workspace", "AI workspace"), "sparkle")} />
-      <Tabs.Screen name="settings" options={tab(t("tabs.settings", "Settings"), "settings")} />
-      <Tabs.Screen name="verified-profile" options={{ href: null }} />
-      <Tabs.Screen name="patient-directory" options={{ href: null }} />
-      <Tabs.Screen name="create-patient" options={{ href: null }} />
-      <Tabs.Screen name="patient-context" options={{ href: null }} />
-      <Tabs.Screen name="source-viewer" options={{ href: null }} />
-      <Tabs.Screen name="review-queue" options={{ href: null }} />
-      <Tabs.Screen name="consultation-draft" options={{ href: null }} />
-      <Tabs.Screen name="soap-editor" options={{ href: null }} />
-      <Tabs.Screen name="reference-library" options={{ href: null }} />
-      <Tabs.Screen name="report-editor" options={{ href: null }} />
-      <Tabs.Screen name="approval-export" options={{ href: null }} />
-    </Tabs>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.background } }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="verified-profile" />
+      <Stack.Screen name="patient-directory" />
+      <Stack.Screen name="create-patient" />
+      <Stack.Screen name="patient-context" />
+      <Stack.Screen name="source-viewer" />
+      <Stack.Screen name="review-queue" />
+      <Stack.Screen name="consultation-draft" />
+      <Stack.Screen name="soap-editor" />
+      <Stack.Screen name="reference-library" />
+      <Stack.Screen name="report-editor" />
+      <Stack.Screen name="approval-export" />
+    </Stack>
   );
 }
