@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 
+import { getSessionPointerDatabase } from "../db/database";
 import type {
   EngineState,
   ProfessionalStatus,
@@ -11,12 +12,14 @@ import type {
 /**
  * Global UI/session state (zustand).
  *
- * Persistence rule (AGENTS.md / PRD §2-§3): ONLY small non-PHI preferences
- * are persisted, as one small JSON blob in expo-secure-store. Patient
- * records, profile/patient identifiers, role, professional status, engine
- * state and lock state are NEVER persisted here — records belong in the
- * SQLCipher vault (Team A2 `src/db`), keys in the platform key store.
- * SecureStore is not available on web; there prefs are memory-only.
+ * Persistence rule (AGENTS.md / PRD §2-§3): small non-PHI preferences live
+ * in SecureStore; non-PHI session pointers (role, opaque profileId,
+ * patientScopeId) live in the encrypted SQLCipher vault database so they
+ * survive cold start without exposing identifiers in SecureStore. Patient
+ * records, professional status, engine state and lock state are never
+ * persisted here — records belong in the SQLCipher vault (Team A2 `src/db`),
+ * keys in the platform key store. SecureStore is not available on web;
+ * there prefs are memory-only.
  */
 
 export type Locale = "en" | "ar";
@@ -76,6 +79,84 @@ interface PersistedPrefs {
 }
 
 export const PREFS_STORAGE_KEY = "medora.prefs.v1";
+
+/** Non-PHI session pointers persisted in the encrypted vault DB. */
+interface SessionPointers {
+  role: Role;
+  profileId: string | null;
+  patientScopeId: string | null;
+}
+
+const VALID_ROLES: ReadonlySet<string> = new Set([
+  "guest",
+  "patient",
+  "clinician",
+  "admin",
+]);
+
+const IDENTIFIER_RE = /^[A-Za-z0-9._:-]{1,128}$/;
+
+function sanitizeIdentifier(value: unknown): string | null {
+  return typeof value === "string" && IDENTIFIER_RE.test(value) ? value : null;
+}
+
+function sanitizePointers(raw: unknown): Partial<SessionPointers> {
+  if (typeof raw !== "object" || raw === null) return {};
+  const r = raw as Record<string, unknown>;
+  const out: Partial<SessionPointers> = {};
+  if (typeof r.role === "string" && VALID_ROLES.has(r.role)) {
+    out.role = r.role as Role;
+  }
+  out.profileId = sanitizeIdentifier(r.profile_id ?? r.profileId);
+  out.patientScopeId = sanitizeIdentifier(
+    r.patient_scope_id ?? r.patientScopeId,
+  );
+  return out;
+}
+
+async function loadSessionPointers(): Promise<Partial<SessionPointers>> {
+  try {
+    const db = await getSessionPointerDatabase();
+    if (!db) return {};
+    const row = await db.getFirstAsync<Record<string, unknown>>(
+      "SELECT role, profile_id, patient_scope_id FROM session_pointers WHERE id = 1;",
+    );
+    return row ? sanitizePointers(row) : {};
+  } catch {
+    // Encrypted DB unavailable/locked: fall back to defaults, never crash.
+    return {};
+  }
+}
+
+let pointerWriteQueue: Promise<void> = Promise.resolve();
+
+function persistSessionPointers(pointers: SessionPointers): Promise<void> {
+  // Serialize writes so rapid setter calls cannot land out of order.
+  pointerWriteQueue = pointerWriteQueue.then(async () => {
+    try {
+      const db = await getSessionPointerDatabase();
+      if (!db) return;
+      await db.runAsync(
+        `INSERT INTO session_pointers (id, role, profile_id, patient_scope_id, updated_at)
+         VALUES (1, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           role = excluded.role,
+           profile_id = excluded.profile_id,
+           patient_scope_id = excluded.patient_scope_id,
+           updated_at = excluded.updated_at;`,
+        [
+          pointers.role,
+          pointers.profileId,
+          pointers.patientScopeId,
+          new Date().toISOString(),
+        ],
+      );
+    } catch {
+      // Best-effort; never log identifiers or crash the app.
+    }
+  });
+  return pointerWriteQueue;
+}
 
 const DEFAULT_PREFS: PersistedPrefs = {
   locale: "en",
@@ -142,6 +223,17 @@ export const useAppStore = create<AppState>()((set, get) => {
     void persistPrefs(prefsFrom(get()));
   };
 
+  /** Set state, then persist the non-PHI pointers in the encrypted DB. */
+  const setAndPersistPointers = (partial: Partial<AppState>) => {
+    set(partial);
+    const s = get();
+    void persistSessionPointers({
+      role: s.role,
+      profileId: s.profileId,
+      patientScopeId: s.patientScopeId,
+    });
+  };
+
   return {
     role: "guest",
     profileId: null,
@@ -153,10 +245,12 @@ export const useAppStore = create<AppState>()((set, get) => {
     locked: false,
     hydrated: false,
 
-    setRole: (role) => set({ role }),
-    setProfileId: (profileId) => set({ profileId }),
-    setPatientScopeId: (patientScopeId) => set({ patientScopeId }),
-    setPatientScope: (patientScopeId) => set({ patientScopeId }),
+    setRole: (role) => setAndPersistPointers({ role }),
+    setProfileId: (profileId) => setAndPersistPointers({ profileId }),
+    setPatientScopeId: (patientScopeId) =>
+      setAndPersistPointers({ patientScopeId }),
+    setPatientScope: (patientScopeId) =>
+      setAndPersistPointers({ patientScopeId }),
     setLocale: (locale) => setAndPersist({ locale }),
     setArabicEnabled: (arabicEnabled) => setAndPersist({ arabicEnabled }),
     setThemePreference: (themePreference) => setAndPersist({ themePreference }),
@@ -176,9 +270,9 @@ export const useAppStore = create<AppState>()((set, get) => {
     hydrate: async () => {
       try {
         if (await secureStoreAvailable()) {
-          const raw = await SecureStore.getItemAsync(PREFS_STORAGE_KEY);
-          if (raw) {
-            const prefs = sanitizePrefs(JSON.parse(raw) as unknown);
+          const prefsRaw = await SecureStore.getItemAsync(PREFS_STORAGE_KEY);
+          if (prefsRaw) {
+            const prefs = sanitizePrefs(JSON.parse(prefsRaw) as unknown);
             // Arabic stays gated by the i18n evaluation flag; a persisted
             // "ar" locale without arabicEnabled must not enable Arabic UI.
             if (prefs.locale === "ar" && !prefs.arabicEnabled) {
@@ -189,12 +283,23 @@ export const useAppStore = create<AppState>()((set, get) => {
         }
       } catch {
         // Corrupt/unavailable prefs: fall back to defaults, stay usable.
+      }
+      // Rehydrate session pointers from the encrypted vault DB before
+      // LockGate calls setActiveVaultId(role, profileId). Failure here must
+      // not discard prefs above.
+      try {
+        const pointers = await loadSessionPointers();
+        if (Object.keys(pointers).length > 0) {
+          set(pointers);
+        }
+      } catch {
+        // Encrypted DB unavailable/locked: keep defaults.
       } finally {
         set({ hydrated: true });
       }
     },
 
-    resetSession: () =>
+    resetSession: () => {
       set({
         role: "guest",
         profileId: null,
@@ -203,7 +308,13 @@ export const useAppStore = create<AppState>()((set, get) => {
         modelId: null,
         professionalStatus: { status: "not_submitted" },
         locked: false,
-      }),
+      });
+      void persistSessionPointers({
+        role: "guest",
+        profileId: null,
+        patientScopeId: null,
+      });
+    },
   };
 });
 
