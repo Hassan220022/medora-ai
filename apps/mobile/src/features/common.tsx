@@ -5,7 +5,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { spacing, textStyles } from "@medora/design-system";
 import { can, type Capability } from "@medora/medical-policy";
 import { useTranslation } from "react-i18next";
-import { AiOutputView, Badge, Button, Card, Disclaimer, ErrorState, Skeleton } from "../ui/components";
+import { AiOutputView, Badge, Banner, Button, Card, Disclaimer, ErrorState, SkeletonCard } from "../ui/components";
+import { Icon } from "../ui/icons";
 import { useTheme } from "../theme/ThemeProvider";
 import { repo, useApp, useEngineStatus } from "./hooks";
 import { engineStateLabel, errorMessage } from "./format";
@@ -16,18 +17,12 @@ export function RedFlagBanner({ guidance }: { guidance: string }) {
   const { theme } = useTheme();
   const { t } = useTranslation();
   return (
-    <View accessibilityRole="alert" style={{
-      backgroundColor: theme.surface, borderColor: theme.danger, borderWidth: 2,
-      borderRadius: 12, padding: spacing[200], gap: spacing[75],
-    }}>
-      <Text style={{ ...textStyles.title2, color: theme.danger, fontFamily: "Manrope_600SemiBold" }}>
-        {t("redFlag.title", "This may need urgent care")}
-      </Text>
+    <Banner tone="danger" icon="warning" title={t("redFlag.title", "This may need urgent care")}>
       <Text style={{ ...textStyles.body3, color: theme.text, fontFamily: "Manrope_400Regular" }}>{guidance}</Text>
       <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
         {t("redFlag.body", "Medora is not an emergency service and cannot tell you that urgent care is unnecessary.")}
       </Text>
-    </View>
+    </Banner>
   );
 }
 
@@ -38,27 +33,43 @@ export function EngineBanner({ compact }: { compact?: boolean }) {
   const { state, available, probing } = useEngineStatus();
   if (available && state === "ready") {
     return (
-      <Card>
-        <View style={{ flexDirection: "row", gap: spacing[75], alignItems: "center", flexWrap: "wrap" }}>
-          <Badge label={t("engine.ready", "On-device AI ready")} tone="success" />
-          <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular", flex: 1 }}>
+      <Banner tone="success" icon="cpu">
+        <View style={{ gap: spacing[50] }}>
+          <Badge label={t("engine.ready", "On-device AI ready")} tone="success" icon="check-circle" />
+          <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
             {t("engine.readyBody", "Explanations run on this device. No cloud inference fallback is used.")}
           </Text>
         </View>
-      </Card>
+      </Banner>
     );
   }
   return (
-    <Card>
-      <Badge label={probing ? t("engine.checking", "Checking on-device AI") : engineStateLabel(state)} tone="warning" />
-      <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: "Manrope_400Regular" }}>
-        {compact
-          ? t("engine.unavailableShort", "AI explanations are unavailable until the on-device model is installed. Your records still work offline.")
-          : t("engine.unavailable", "AI explanations are unavailable until the on-device model is downloaded and verified on a supported device. Medora never substitutes a cloud model silently, and it will not invent answers. Your records, timeline and exports still work offline.")}
-      </Text>
-      <Button label={t("engine.openManager", "Open model manager")} variant="secondary"
-        onPress={() => router.push("/(shared)/model-manager" as any)} />
-    </Card>
+    <Banner
+      tone="warning"
+      icon="cpu"
+      action={
+        <Button
+          label={t("engine.openManager", "Open model manager")}
+          variant="secondary"
+          size="sm"
+          icon="cpu"
+          onPress={() => router.push("/(shared)/model-manager" as any)}
+        />
+      }
+    >
+      <View style={{ gap: spacing[50] }}>
+        <Badge
+          label={probing ? t("engine.checking", "Checking on-device AI") : engineStateLabel(state)}
+          tone="warning"
+          icon="database"
+        />
+        <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: "Manrope_400Regular" }}>
+          {compact
+            ? t("engine.unavailableShort", "AI explanations are unavailable until the on-device model is installed. Your records still work offline.")
+            : t("engine.unavailable", "AI explanations are unavailable until the on-device model is downloaded and verified on a supported device. Medora never substitutes a cloud model silently, and it will not invent answers. Your records, timeline and exports still work offline.")}
+        </Text>
+      </View>
+    </Banner>
   );
 }
 
@@ -86,8 +97,11 @@ export function RoleGate({ capability, children }: { capability: Capability; chi
   const { t } = useTranslation();
   if (can(app.role, capability)) return <>{children}</>;
   return (
-    <Card>
-      <Badge label={t("gate.badge", "Verified clinicians only")} tone="warning" />
+    <Card padding="lg">
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
+        <Icon name="shield" size={22} color={theme.warning} />
+        <Badge label={t("gate.badge", "Verified clinicians only")} tone="warning" />
+      </View>
       <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>
         {t("gate.title", "This area needs a verified clinician account")}
       </Text>
@@ -128,12 +142,13 @@ export function DemoSeedButton() {
   };
   return (
     <Card>
-      <Badge label="SYNTHETIC DEMO DATA" tone="warning" />
+      <Badge label="SYNTHETIC DEMO DATA" tone="warning" icon="database" />
       <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: "Manrope_400Regular" }}>
         Loads clearly labeled synthetic records for demonstration only. Never use with real patient data.
       </Text>
       {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, color: theme.danger, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
       <Button label={done ? "SYNTHETIC demo data loaded" : "Load SYNTHETIC demo data"} variant="secondary"
+        icon={done ? "check-circle" : "database"}
         loading={busy} disabled={done} onPress={seed} />
       {done && !app.patientScopeId ? (
         <Button label="Open SYNTHETIC demo" onPress={() => {
@@ -164,7 +179,7 @@ export async function shareText(title: string, message: string): Promise<void> {
 export function LoadingRows({ rows = 3 }: { rows?: number }) {
   return (
     <View style={{ gap: spacing[100] }} accessibilityLabel="Loading">
-      {Array.from({ length: rows }).map((_, i) => <Skeleton key={i} height={64} />)}
+      {Array.from({ length: rows }).map((_, i) => <SkeletonCard key={i} lines={2} icon />)}
     </View>
   );
 }

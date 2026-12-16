@@ -30,21 +30,36 @@ export const textStyles = {
 } as const;
 
 export const fontFamily = "Manrope"; // one typeface; system fallback until font loads
+/** Loaded Manrope faces (app/_layout). One typeface family, two weights + regular. */
+export const fontFace = {
+  regular: "Manrope_400Regular",
+  medium: "Manrope_500Medium",
+  semibold: "Manrope_600SemiBold",
+} as const;
+/** Readable column width for mobile layouts rendered on tablet/desktop web. */
+export const contentMaxWidth = 720;
 
 export interface Theme {
   background: string; surface: string; surfaceMuted: string; text: string;
   textMuted: string; border: string; accent: string; onAccent: string;
   success: string; warning: string; danger: string; focus: string;
+  /** Additive semantic tokens (backward compatible: all prior keys remain). */
+  surfaceElevated: string; borderStrong: string;
+  accentSoft: string; successSoft: string; warningSoft: string; dangerSoft: string;
 }
 export const lightTheme: Theme = {
   background: "#FAFAF7", surface: "#FFFFFF", surfaceMuted: "#F1F0EA", text: "#161713",
   textMuted: "#5C5E57", border: "#E3E1D8", accent: "#0E6B5C", onAccent: "#FFFFFF",
   success: "#168A4C", warning: "#9A6B00", danger: "#B3261E", focus: "#0E6B5C",
+  surfaceElevated: "#FFFFFF", borderStrong: "#CFCCC0",
+  accentSoft: "#E4F1EE", successSoft: "#E6F4EC", warningSoft: "#FBF1DC", dangerSoft: "#FBE9E7",
 };
 export const darkTheme: Theme = {
-  background: "#000000", surface: "#181818", surfaceMuted: "#1F1F1F", text: "#F4F4F0",
-  textMuted: "#A8AAA2", border: "#313131", accent: "#3EC6AE", onAccent: "#06231D",
+  background: "#000000", surface: "#141615", surfaceMuted: "#1F2120", text: "#F4F4F0",
+  textMuted: "#A8AAA2", border: "#2B2E2C", accent: "#3EC6AE", onAccent: "#06231D",
   success: "#4CC38A", warning: "#E5B84B", danger: "#F28B82", focus: "#3EC6AE",
+  surfaceElevated: "#181818", borderStrong: "#3D413F",
+  accentSoft: "#0C2B26", successSoft: "#0E2A1E", warningSoft: "#2C2310", dangerSoft: "#2E1614",
 };
 
 export const motion = {

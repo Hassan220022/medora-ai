@@ -6,13 +6,17 @@ import {
 import { useCanGoBack, useRouter, useSegments } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
-import { Icon } from "./icons";
-import { minTouchTarget, radius, spacing, textStyles, typeScale } from "@medora/design-system";
+import { Icon, type IconName } from "./icons";
+import {
+  contentMaxWidth, minTouchTarget, radius, spacing, textStyles, typeScale,
+  type Theme,
+} from "@medora/design-system";
 import { DISCLAIMER } from "@medora/medical-policy";
 import type { AiOutput } from "@medora/contracts";
 import { useTheme } from "../theme/ThemeProvider";
 import { flagLabel, flagTone, titleCase } from "../features/format";
 
+/* ---------------- shared helpers ---------------- */
 /* Manrope weights loaded in app/_layout; unknown family falls back to system font. */
 function fontFor(weight?: string): string {
   if (weight === "600" || weight === "700") return "Manrope_600SemiBold";
@@ -21,6 +25,10 @@ function fontFor(weight?: string): string {
 }
 function txt(style: { fontSize: number; lineHeight: number; fontWeight: string }, color: string): TextStyle {
   return { fontSize: style.fontSize, lineHeight: style.lineHeight, fontWeight: style.fontWeight as TextStyle["fontWeight"], fontFamily: fontFor(style.fontWeight), color };
+}
+/** Small uppercase overline label (12/500, tracked). */
+function caps(color: string): TextStyle {
+  return { ...txt(textStyles.caption4, color), letterSpacing: 0.6, textTransform: "uppercase" };
 }
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -31,6 +39,46 @@ function useReducedMotion(): boolean {
     return () => { mounted = false; sub.remove(); };
   }, []);
   return reduced;
+}
+
+/** Semantic tone palette (soft fill + crisp fg + border). */
+export type Tone = "neutral" | "accent" | "success" | "warning" | "danger" | "info";
+export type BadgeTone = Tone;
+export type CardVariant = "default" | "muted" | "accent" | "warning" | "danger" | "elevated";
+
+type ToneSet = { fg: string; soft: string; border: string };
+function toneSet(theme: Theme, tone: Tone = "neutral"): ToneSet {
+  switch (tone) {
+    case "accent": return { fg: theme.accent, soft: theme.accentSoft, border: theme.accent };
+    case "success": return { fg: theme.success, soft: theme.successSoft, border: theme.success };
+    case "warning": return { fg: theme.warning, soft: theme.warningSoft, border: theme.warning };
+    case "danger": return { fg: theme.danger, soft: theme.dangerSoft, border: theme.danger };
+    case "info": return { fg: theme.accent, soft: theme.accentSoft, border: theme.accent };
+    default: return { fg: theme.textMuted, soft: theme.surfaceMuted, border: theme.border };
+  }
+}
+function toneIcon(tone: Tone): IconName {
+  switch (tone) {
+    case "warning": return "warning";
+    case "danger": return "alert-circle";
+    case "success": return "check-circle";
+    case "accent": return "shield";
+    case "info": return "info";
+    default: return "info";
+  }
+}
+function cardPalette(theme: Theme, variant: CardVariant): { bg: string; border: string; shadow?: ViewStyle } {
+  switch (variant) {
+    case "muted": return { bg: theme.surfaceMuted, border: theme.border };
+    case "accent": return { bg: theme.accentSoft, border: theme.accent };
+    case "warning": return { bg: theme.warningSoft, border: theme.warning };
+    case "danger": return { bg: theme.dangerSoft, border: theme.danger };
+    case "elevated": return {
+      bg: theme.surfaceElevated, border: theme.border,
+      shadow: { shadowColor: "#000000", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+    };
+    default: return { bg: theme.surface, border: theme.border };
+  }
 }
 
 /* ---------------- Screen ---------------- */
@@ -49,8 +97,11 @@ const ROOT_TAB_KEYS = new Set([
 ]);
 
 export function Screen(props: {
-  title?: string; subtitle?: string; children: React.ReactNode; scroll?: boolean;
-  headerRight?: React.ReactNode; showBack?: boolean; style?: StyleProp<ViewStyle>;
+  title?: string; subtitle?: string; eyebrow?: string; children: React.ReactNode;
+  scroll?: boolean; headerRight?: React.ReactNode;
+  showBack?: boolean; back?: boolean;
+  footer?: React.ReactNode; contentPadding?: number;
+  style?: StyleProp<ViewStyle>;
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -59,79 +110,233 @@ export function Screen(props: {
   const segments = useSegments();
   const routeKey = segments.join("/");
   const isTabRoot = ROOT_TAB_KEYS.has(routeKey);
-  const canGoBack = props.showBack ?? (!isTabRoot && canGoBackNav);
+  const wantsBack = props.back ?? props.showBack ?? (!isTabRoot && canGoBackNav);
+  const scroll = props.scroll !== false;
   const topPad = Math.max(insets.top + spacing[75], spacing[200]);
-  const bottomPad = props.scroll === false ? Math.max(insets.bottom, spacing[200]) : spacing[400];
-  const body = (
-    <View style={[{ flex: 1, paddingHorizontal: spacing[200], paddingTop: topPad, paddingBottom: bottomPad, gap: spacing[200] }, props.style]}>
-      {props.title || canGoBack || props.headerRight ? (
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
-          {canGoBack ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              onPress={() => router.back()}
-              style={({ pressed }) => ({
-                width: minTouchTarget,
-                height: minTouchTarget,
-                marginLeft: -spacing[100],
-                marginTop: -spacing[50],
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: radius.full,
-                opacity: pressed ? 0.65 : 1,
-              })}
-            >
-              <Icon name="caret-left" size={22} color={theme.text} />
-            </Pressable>
-          ) : null}
-          <View style={{ flex: 1, gap: spacing[50] }}>
-            {props.title ? <Text accessibilityRole="header" style={txt(textStyles.heading5, theme.text)}>{props.title}</Text> : null}
-            {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
-          </View>
-          {props.headerRight}
-        </View>
+  const bottomPad = props.footer
+    ? spacing[300]
+    : props.scroll === false ? Math.max(insets.bottom, spacing[200]) : spacing[400];
+  const gutter = props.contentPadding ?? spacing[200];
+
+  const header = props.title || props.eyebrow || wantsBack || props.headerRight ? (
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
+      {wantsBack ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          hitSlop={spacing[75]}
+          onPress={() => router.back()}
+          style={({ pressed }) => ({
+            width: minTouchTarget,
+            height: minTouchTarget,
+            marginLeft: -spacing[100],
+            marginTop: -spacing[75],
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: radius.full,
+            backgroundColor: pressed ? theme.surfaceMuted : "transparent",
+          })}
+        >
+          <Icon name="caret-left" size={22} color={theme.text} />
+        </Pressable>
       ) : null}
+      <View style={{ flex: 1, gap: spacing[25] }}>
+        {props.eyebrow ? <Text style={caps(theme.accent)}>{props.eyebrow}</Text> : null}
+        {props.title ? (
+          <Text accessibilityRole="header" style={txt(props.eyebrow ? textStyles.heading6 : textStyles.heading5, theme.text)}>
+            {props.title}
+          </Text>
+        ) : null}
+        {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
+      </View>
+      {props.headerRight ? <View style={{ alignSelf: "center" }}>{props.headerRight}</View> : null}
+    </View>
+  ) : null;
+
+  const inner = (
+    <View
+      style={[
+        {
+          width: "100%",
+          maxWidth: contentMaxWidth,
+          alignSelf: "center",
+          flex: scroll ? undefined : 1,
+          paddingHorizontal: gutter,
+          paddingTop: topPad,
+          paddingBottom: bottomPad,
+          gap: spacing[200],
+        },
+        props.style,
+      ]}
+    >
+      {header}
       {props.children}
     </View>
   );
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      {props.scroll === false ? body : (
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          {body}
+      {scroll ? (
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {inner}
         </ScrollView>
-      )}
+      ) : inner}
+      {props.footer ? (
+        <View
+          style={{
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: theme.border,
+            backgroundColor: theme.surface,
+            paddingHorizontal: gutter,
+            paddingTop: spacing[100],
+            paddingBottom: Math.max(insets.bottom, spacing[100]),
+          }}
+        >
+          <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center", gap: spacing[75] }}>
+            {props.footer}
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
 
-/* ---------------- Card ---------------- */
-export function Card(props: { children: React.ReactNode; onPress?: () => void; accessibilityLabel?: string; style?: StyleProp<ViewStyle> }) {
+/* ---------------- HeroHeader / SummaryBanner ---------------- */
+export function HeroHeader(props: {
+  title: string; subtitle?: string; eyebrow?: string;
+  icon?: IconName; tone?: Tone;
+  badge?: string; badgeTone?: BadgeTone;
+  meta?: (string | { label: string; value: string })[];
+  action?: React.ReactNode;
+  compact?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { theme } = useTheme();
+  const tone = props.tone ?? "accent";
+  const t = toneSet(theme, tone);
+  const meta = props.meta ?? [];
+  return (
+    <Card variant="default" padding="lg" style={[{ borderColor: tone === "accent" ? theme.border : t.border }, props.style]}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
+        {props.icon ? (
+          <View style={{
+            width: 44, height: 44, borderRadius: radius.lg, backgroundColor: t.soft,
+            alignItems: "center", justifyContent: "center",
+          }}>
+            <Icon name={props.icon} size={22} color={t.fg} />
+          </View>
+        ) : null}
+        <View style={{ flex: 1, gap: spacing[25] }}>
+          {props.eyebrow ? <Text style={caps(t.fg)}>{props.eyebrow}</Text> : null}
+          <Text accessibilityRole="header" style={txt(props.compact ? textStyles.heading6 : textStyles.heading5, theme.text)}>
+            {props.title}
+          </Text>
+          {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
+          {props.badge ? (
+            <View style={{ flexDirection: "row", marginTop: spacing[50] }}>
+              <Badge label={props.badge} tone={props.badgeTone ?? tone} />
+            </View>
+          ) : null}
+        </View>
+        {props.action ? <View style={{ alignSelf: "center" }}>{props.action}</View> : null}
+      </View>
+      {meta.length ? (
+        <View style={{
+          flexDirection: "row", flexWrap: "wrap", gap: spacing[75],
+          borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border,
+          paddingTop: spacing[100], marginTop: spacing[100],
+        }}>
+          {meta.map((m, i) => {
+            const label = typeof m === "string" ? m : `${m.label}: ${m.value}`;
+            return (
+              <View key={`${label}-${i}`} style={{
+                paddingHorizontal: spacing[100], paddingVertical: spacing[25],
+                borderRadius: radius.full, backgroundColor: theme.surfaceMuted,
+              }}>
+                <Text style={txt(textStyles.caption5, theme.textMuted)}>{label}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </Card>
+  );
+}
+
+export function SummaryBanner(props: {
+  title: string; subtitle?: string; eyebrow?: string;
+  icon?: IconName; tone?: Tone;
+  badge?: string; badgeTone?: BadgeTone;
+  meta?: (string | { label: string; value: string })[];
+  action?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <HeroHeader {...props} compact />;
+}
+
+/* ---------------- Card ---------------- */
+export function Card(props: {
+  children: React.ReactNode; onPress?: () => void; accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+  variant?: CardVariant; padding?: "sm" | "md" | "lg";
+}) {
+  const { theme } = useTheme();
+  const variant = props.variant ?? "default";
+  const pad = props.padding === "sm" ? spacing[100] : props.padding === "lg" ? spacing[300] : spacing[200];
+  const palette = cardPalette(theme, variant);
   const style: ViewStyle = {
-    backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1,
-    borderRadius: radius.lg, padding: spacing[200], gap: spacing[100],
+    backgroundColor: palette.bg,
+    borderColor: palette.border,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: pad,
+    gap: spacing[100],
+    ...(palette.shadow ?? {}),
   };
   if (!props.onPress) return <View style={[style, props.style]}>{props.children}</View>;
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel} onPress={props.onPress}
-      style={({ pressed }) => [style, { opacity: pressed ? 0.85 : 1, minHeight: minTouchTarget }, props.style]}
+      style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1, minHeight: minTouchTarget }, props.style]}
     >{props.children}</Pressable>
   );
 }
 
-/* ---------------- Button ---------------- */
+/* ---------------- Buttons ---------------- */
 export function Button(props: {
-  label: string; onPress?: () => void; variant?: "primary" | "secondary" | "ghost" | "danger";
-  disabled?: boolean; loading?: boolean; accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
+  label: string; onPress?: () => void;
+  variant?: "primary" | "secondary" | "tonal" | "ghost" | "danger";
+  size?: "md" | "sm";
+  icon?: IconName; iconPosition?: "leading" | "trailing";
+  disabled?: boolean; loading?: boolean;
+  accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
 }) {
   const { theme } = useTheme();
   const variant = props.variant ?? "primary";
-  const bg = variant === "primary" ? theme.accent : variant === "danger" ? theme.danger : variant === "secondary" ? theme.surfaceMuted : "transparent";
-  const fg = variant === "primary" ? theme.onAccent : variant === "danger" ? "#FFFFFF" : theme.text;
+  const sm = props.size === "sm";
+  const bg =
+    variant === "primary" ? theme.accent
+      : variant === "danger" ? theme.danger
+        : variant === "tonal" ? theme.accentSoft
+          : variant === "secondary" ? theme.surface
+            : "transparent";
+  const fg =
+    variant === "primary" ? theme.onAccent
+      : variant === "danger" ? theme.background
+        : variant === "tonal" ? theme.accent
+          : theme.text;
+  const borderColor =
+    variant === "secondary" ? theme.border
+      : variant === "tonal" ? theme.accentSoft
+        : "transparent";
+  const borderWidth = variant === "secondary" || variant === "tonal" ? 1 : 0;
   const disabled = props.disabled || props.loading;
+  const iconName = props.icon;
+  const iconEl = iconName ? <Icon name={iconName} size={sm ? 16 : 18} color={fg} /> : null;
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
@@ -139,34 +344,135 @@ export function Button(props: {
       disabled={disabled} onPress={props.onPress}
       style={({ pressed }) => [{
         minHeight: minTouchTarget, borderRadius: radius.md, backgroundColor: bg,
-        borderWidth: variant === "secondary" || variant === "ghost" ? 1 : 0, borderColor: theme.border,
-        alignItems: "center", justifyContent: "center", paddingHorizontal: spacing[300], paddingVertical: spacing[100],
-        opacity: disabled ? 0.45 : pressed ? 0.85 : 1, flexDirection: "row", gap: spacing[75],
+        borderWidth, borderColor,
+        alignItems: "center", justifyContent: "center",
+        paddingHorizontal: sm ? spacing[200] : spacing[300],
+        paddingVertical: spacing[100],
+        opacity: disabled ? 0.45 : pressed ? 0.85 : 1,
+        flexDirection: "row", gap: spacing[75],
       }, props.style]}
     >
       {props.loading ? <ActivityIndicator color={fg} size="small" /> : null}
-      <Text style={[txt(textStyles.buttonMd, fg), { textAlign: "center" }]}>{props.label}</Text>
+      {iconEl && props.iconPosition !== "trailing" ? iconEl : null}
+      <Text style={[txt(sm ? textStyles.buttonSm : textStyles.buttonMd, fg), { textAlign: "center" }]}>{props.label}</Text>
+      {iconEl && props.iconPosition === "trailing" ? iconEl : null}
     </Pressable>
   );
 }
 
-/* ---------------- Chip ---------------- */
-export function Chip(props: { label: string; selected?: boolean; onPress?: () => void; accessibilityLabel?: string }) {
+export function IconButton(props: {
+  icon: IconName; onPress?: () => void;
+  variant?: "default" | "tonal" | "ghost" | "danger";
+  accessibilityLabel: string;
+  disabled?: boolean; loading?: boolean; selected?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { theme } = useTheme();
+  const variant = props.variant ?? "default";
+  const bg =
+    variant === "tonal" ? theme.accentSoft
+      : variant === "danger" ? theme.dangerSoft
+        : variant === "ghost" ? "transparent"
+          : theme.surface;
+  const fg =
+    variant === "tonal" ? theme.accent
+      : variant === "danger" ? theme.danger
+        : theme.text;
+  const borderColor = variant === "default" ? theme.border : "transparent";
+  const disabled = props.disabled || props.loading;
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled, busy: !!props.loading, selected: !!props.selected }}
+      disabled={disabled} onPress={props.onPress}
+      style={({ pressed }) => [{
+        width: minTouchTarget, height: minTouchTarget, borderRadius: radius.full,
+        alignItems: "center", justifyContent: "center",
+        backgroundColor: props.selected ? theme.accentSoft : bg,
+        borderWidth: variant === "default" ? 1 : 0, borderColor,
+        opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+      }, props.style]}
+    >
+      {props.loading
+        ? <ActivityIndicator color={fg} size="small" />
+        : <Icon name={props.icon} size={20} color={props.selected ? theme.accent : fg} />}
+    </Pressable>
+  );
+}
+
+/* ---------------- Chip / FilterChips ---------------- */
+export function ActionChip(props: {
+  label: string; selected?: boolean; onPress?: () => void;
+  icon?: IconName; count?: number; disabled?: boolean;
+  accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const selected = !!props.selected;
+  const fg = selected ? theme.onAccent : theme.text;
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.label}
-      accessibilityState={{ selected: !!props.selected }} onPress={props.onPress} disabled={!props.onPress}
-      style={({ pressed }) => ({
+      accessibilityState={{ selected, disabled: !!props.disabled }}
+      onPress={props.onPress} disabled={!props.onPress || props.disabled}
+      style={({ pressed }) => [{
         alignSelf: "flex-start",
-        minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: spacing[200], paddingVertical: spacing[75],
+        minHeight: minTouchTarget, justifyContent: "center",
+        paddingHorizontal: spacing[200], paddingVertical: spacing[75],
         borderRadius: radius.full, borderWidth: 1,
-        borderColor: props.selected ? theme.accent : theme.border,
-        backgroundColor: props.selected ? theme.accent : theme.surface, opacity: pressed ? 0.85 : 1,
-      })}
+        borderColor: selected ? theme.accent : theme.border,
+        backgroundColor: selected ? theme.accent : theme.surface,
+        opacity: props.disabled ? 0.45 : pressed ? 0.85 : 1,
+        flexDirection: "row", alignItems: "center", gap: spacing[50],
+      }, props.style]}
     >
-      <Text style={txt(textStyles.body5, props.selected ? theme.onAccent : theme.text)}>{props.label}</Text>
+      {props.icon ? <Icon name={props.icon} size={16} color={fg} /> : null}
+      <Text style={txt(textStyles.body5, fg)}>{props.label}</Text>
+      {props.count !== undefined ? (
+        <Text style={txt(textStyles.caption5, selected ? theme.onAccent : theme.textMuted)}>{props.count}</Text>
+      ) : null}
     </Pressable>
+  );
+}
+
+/** Legacy chip — same signature as before, now rendered by ActionChip. */
+export function Chip(props: { label: string; selected?: boolean; onPress?: () => void; accessibilityLabel?: string }) {
+  return <ActionChip label={props.label} selected={props.selected} onPress={props.onPress} accessibilityLabel={props.accessibilityLabel} />;
+}
+
+export function FilterChips<T extends string>(props: {
+  options: { label: string; value: T; count?: number; icon?: IconName }[];
+  value: T; onChange: (v: T) => void;
+  accessibilityLabel?: string; scrollable?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const scrollable = props.scrollable !== false;
+  const chips = props.options.map((opt) => (
+    <ActionChip
+      key={opt.value}
+      label={opt.label}
+      icon={opt.icon}
+      count={opt.count}
+      selected={opt.value === props.value}
+      onPress={() => props.onChange(opt.value)}
+      accessibilityLabel={opt.label}
+    />
+  ));
+  if (!scrollable) {
+    return (
+      <View accessibilityLabel={props.accessibilityLabel} style={[{ flexDirection: "row", flexWrap: "wrap", gap: spacing[75] }, props.style]}>
+        {chips}
+      </View>
+    );
+  }
+  return (
+    <ScrollView
+      horizontal showsHorizontalScrollIndicator={false}
+      accessibilityLabel={props.accessibilityLabel}
+      contentContainerStyle={{ gap: spacing[75], paddingRight: spacing[200] }}
+      style={props.style}
+    >
+      {chips}
+    </ScrollView>
   );
 }
 
@@ -176,61 +482,352 @@ export function TextField(props: {
   error?: string; helper?: string; multiline?: boolean; secureTextEntry?: boolean;
   keyboardType?: "default" | "email-address" | "numeric" | "decimal-pad" | "phone-pad";
   autoCapitalize?: "none" | "sentences" | "words"; editable?: boolean; accessibilityLabel?: string;
+  icon?: IconName;
 }) {
   const { theme } = useTheme();
   const [focused, setFocused] = useState(false);
+  const borderColor = props.error ? theme.danger : focused ? theme.focus : theme.border;
   return (
     <View style={{ gap: spacing[50] }}>
       <Text style={txt(textStyles.title4, theme.text)}>{props.label}</Text>
-      <TextInput
-        accessibilityLabel={props.accessibilityLabel ?? props.label}
-        value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder}
-        placeholderTextColor={theme.textMuted} multiline={props.multiline}
-        secureTextEntry={props.secureTextEntry} keyboardType={props.keyboardType ?? "default"}
-        autoCapitalize={props.autoCapitalize ?? "sentences"} editable={props.editable !== false}
-        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-        style={{
-          minHeight: props.multiline ? 96 : minTouchTarget, borderWidth: focused ? 2 : 1,
-          borderColor: props.error ? theme.danger : focused ? theme.focus : theme.border,
-          borderRadius: radius.md, backgroundColor: theme.surface, color: theme.text,
-          paddingHorizontal: spacing[200], paddingVertical: spacing[100],
-          textAlignVertical: props.multiline ? "top" : "center",
-          ...txt(textStyles.body3, theme.text),
-        }}
-      />
+      <View style={{
+        flexDirection: "row", alignItems: props.multiline ? "flex-start" : "center",
+        gap: spacing[75],
+        minHeight: props.multiline ? 96 : minTouchTarget,
+        borderWidth: focused || props.error ? 2 : 1,
+        borderColor,
+        borderRadius: radius.md,
+        backgroundColor: theme.surface,
+        paddingHorizontal: spacing[200],
+        paddingVertical: props.multiline ? spacing[100] : 0,
+      }}>
+        {props.icon ? (
+          <View style={{ paddingTop: props.multiline ? spacing[25] : 0 }}>
+            <Icon name={props.icon} size={18} color={focused ? theme.accent : theme.textMuted} />
+          </View>
+        ) : null}
+        <TextInput
+          accessibilityLabel={props.accessibilityLabel ?? props.label}
+          accessibilityState={{ disabled: props.editable === false }}
+          value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder}
+          placeholderTextColor={theme.textMuted} multiline={props.multiline}
+          secureTextEntry={props.secureTextEntry} keyboardType={props.keyboardType ?? "default"}
+          autoCapitalize={props.autoCapitalize ?? "sentences"} editable={props.editable !== false}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+          style={{
+            flex: 1, minHeight: props.multiline ? 80 : minTouchTarget - spacing[50],
+            color: theme.text,
+            paddingVertical: props.multiline ? spacing[25] : spacing[100],
+            paddingHorizontal: 0,
+            textAlignVertical: props.multiline ? "top" : "center",
+            ...txt(textStyles.body3, theme.text),
+          }}
+        />
+      </View>
       {props.error ? <Text accessibilityRole="alert" style={txt(textStyles.caption4, theme.danger)}>{props.error}</Text>
         : props.helper ? <Text style={txt(textStyles.caption5, theme.textMuted)}>{props.helper}</Text> : null}
     </View>
   );
 }
 
-/* ---------------- SectionTitle ---------------- */
-export function SectionTitle(props: { title: string; subtitle?: string; actionLabel?: string; onAction?: () => void }) {
+/* ---------------- SectionHeader / SectionTitle ---------------- */
+export function SectionHeader(props: {
+  title: string; subtitle?: string; overline?: string;
+  count?: number | string; actionLabel?: string; onAction?: () => void;
+  icon?: IconName; style?: StyleProp<ViewStyle>;
+}) {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
-      <View style={{ flex: 1, gap: spacing[25] }}>
-        <Text accessibilityRole="header" style={txt(textStyles.heading6, theme.text)}>{props.title}</Text>
-        {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
+    <View style={[{ gap: spacing[25] }, props.style]}>
+      {props.overline ? <Text style={caps(theme.textMuted)}>{props.overline}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
+        <View style={{ flex: 1, gap: spacing[25] }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
+            {props.icon ? <Icon name={props.icon} size={18} color={theme.textMuted} /> : null}
+            <Text accessibilityRole="header" style={txt(textStyles.heading6, theme.text)}>{props.title}</Text>
+            {props.count !== undefined ? (
+              <View style={{
+                paddingHorizontal: spacing[75], paddingVertical: spacing[25],
+                borderRadius: radius.full, backgroundColor: theme.surfaceMuted,
+              }}>
+                <Text style={txt(textStyles.caption4, theme.textMuted)}>{props.count}</Text>
+              </View>
+            ) : null}
+          </View>
+          {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
+        </View>
+        {props.actionLabel && props.onAction ? (
+          <Pressable
+            accessibilityRole="button" accessibilityLabel={props.actionLabel} onPress={props.onAction}
+            style={({ pressed }) => ({
+              minHeight: minTouchTarget, justifyContent: "center",
+              paddingHorizontal: spacing[75], opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Text style={txt(textStyles.body5, theme.accent)}>{props.actionLabel}</Text>
+          </Pressable>
+        ) : null}
       </View>
-      {props.actionLabel && props.onAction ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={props.actionLabel} onPress={props.onAction}
-          style={{ minHeight: minTouchTarget, justifyContent: "center", paddingHorizontal: spacing[75] }}>
-          <Text style={txt(textStyles.body5, theme.accent)}>{props.actionLabel}</Text>
-        </Pressable>
+    </View>
+  );
+}
+
+/** Legacy section title — same signature as before, delegates to SectionHeader. */
+export function SectionTitle(props: { title: string; subtitle?: string; actionLabel?: string; onAction?: () => void }) {
+  return <SectionHeader title={props.title} subtitle={props.subtitle} actionLabel={props.actionLabel} onAction={props.onAction} />;
+}
+
+/* ---------------- MetricTile / MetricRow ---------------- */
+export function MetricTile(props: {
+  label: string; value: string | number; unit?: string; hint?: string;
+  tone?: Tone; icon?: IconName; onPress?: () => void;
+  accessibilityLabel?: string; style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const tone = props.tone ?? "neutral";
+  const t = toneSet(theme, tone);
+  const valueColor = tone === "neutral" ? theme.text : t.fg;
+  const content = (
+    <>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[50] }}>
+        {props.icon ? <Icon name={props.icon} size={16} color={t.fg} /> : null}
+        <Text numberOfLines={1} style={[caps(theme.textMuted), { flexShrink: 1 }]}>{props.label}</Text>
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing[50], flexWrap: "wrap" }}>
+        <Text style={txt(textStyles.heading5, valueColor)}>{props.value}</Text>
+        {props.unit ? <Text style={txt(textStyles.caption5, theme.textMuted)}>{props.unit}</Text> : null}
+      </View>
+      {props.hint ? <Text numberOfLines={2} style={txt(textStyles.caption5, theme.textMuted)}>{props.hint}</Text> : null}
+    </>
+  );
+  const style: ViewStyle = {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing[50],
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: tone === "neutral" ? theme.border : t.border,
+    backgroundColor: tone === "neutral" ? theme.surface : t.soft,
+    padding: spacing[200],
+  };
+  if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.accessibilityLabel ?? `${props.label}: ${props.value}${props.unit ? ` ${props.unit}` : ""}`}
+      onPress={props.onPress}
+      style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1, minHeight: minTouchTarget }, props.style]}
+    >
+      {content}
+    </Pressable>
+  );
+}
+
+export function MetricRow(props: {
+  items: { label: string; value: string | number; unit?: string; hint?: string; tone?: Tone; icon?: IconName; onPress?: () => void }[];
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[{ flexDirection: "row", gap: spacing[100] }, props.style]}>
+      {props.items.map((item, i) => (
+        <MetricTile
+          key={`${item.label}-${i}`}
+          label={item.label} value={item.value} unit={item.unit} hint={item.hint}
+          tone={item.tone} icon={item.icon} onPress={item.onPress}
+        />
+      ))}
+    </View>
+  );
+}
+
+/* ---------------- ListItem / ListRow ---------------- */
+export function ListItem(props: {
+  title: string; subtitle?: string; meta?: string;
+  icon?: IconName; iconTone?: Tone;
+  badge?: string; badgeTone?: BadgeTone;
+  right?: React.ReactNode; onPress?: () => void;
+  accessibilityLabel?: string; showChevron?: boolean;
+  variant?: "default" | "muted";
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const t = toneSet(theme, props.iconTone ?? "accent");
+  const showChevron = props.onPress && (props.showChevron ?? props.right === undefined);
+  const content = (
+    <>
+      {props.icon ? (
+        <View style={{
+          width: 40, height: 40, borderRadius: radius.md,
+          backgroundColor: props.iconTone && props.iconTone !== "accent" ? t.soft : theme.surfaceMuted,
+          alignItems: "center", justifyContent: "center",
+        }}>
+          <Icon name={props.icon} size={20} color={props.iconTone ? t.fg : theme.textMuted} />
+        </View>
       ) : null}
+      <View style={{ flex: 1, gap: spacing[25] }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75], flexWrap: "wrap" }}>
+          <Text style={txt(textStyles.title3, theme.text)}>{props.title}</Text>
+          {props.badge ? <Badge label={props.badge} tone={props.badgeTone ?? "neutral"} /> : null}
+        </View>
+        {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
+        {props.meta ? <Text style={txt(textStyles.caption5, theme.textMuted)}>{props.meta}</Text> : null}
+      </View>
+      {props.right ?? (showChevron ? <Icon name="caret-right" size={18} color={theme.textMuted} /> : null)}
+    </>
+  );
+  const style: ViewStyle = {
+    flexDirection: "row", alignItems: "center", gap: spacing[100],
+    minHeight: minTouchTarget,
+    backgroundColor: props.variant === "muted" ? theme.surfaceMuted : theme.surface,
+    borderColor: theme.border, borderWidth: 1,
+    borderRadius: radius.lg, padding: spacing[200],
+  };
+  if (!props.onPress) return <View style={[style, props.style]}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.title}
+      onPress={props.onPress}
+      style={({ pressed }) => [style, { opacity: pressed ? 0.88 : 1 }, props.style]}
+    >{content}</Pressable>
+  );
+}
+
+/** Legacy list row — same signature as before, delegates to ListItem. */
+export function ListRow(props: {
+  title: string; subtitle?: string; meta?: string; onPress?: () => void;
+  right?: React.ReactNode; accessibilityLabel?: string;
+}) {
+  return (
+    <ListItem
+      title={props.title} subtitle={props.subtitle} meta={props.meta}
+      onPress={props.onPress} right={props.right} accessibilityLabel={props.accessibilityLabel}
+    />
+  );
+}
+
+/* ---------------- Badge ---------------- */
+export function Badge(props: {
+  label: string; tone?: BadgeTone; icon?: IconName; style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const tone = props.tone ?? "neutral";
+  const t = toneSet(theme, tone);
+  return (
+    <View style={[{
+      alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: spacing[50],
+      borderWidth: 1, borderColor: t.border, borderRadius: radius.full,
+      paddingHorizontal: spacing[100], paddingVertical: spacing[25],
+      backgroundColor: t.soft,
+    }, props.style]}>
+      {props.icon ? <Icon name={props.icon} size={12} color={t.fg} /> : null}
+      <Text style={txt(textStyles.caption4, t.fg)}>{props.label}</Text>
+    </View>
+  );
+}
+
+/* ---------------- Banner / InlineAlert ---------------- */
+export function Banner(props: {
+  tone?: Tone; title?: string; body?: string; children?: React.ReactNode;
+  icon?: IconName; actionLabel?: string; onAction?: () => void;
+  action?: React.ReactNode; style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const tone = props.tone ?? "info";
+  const t = toneSet(theme, tone);
+  const alerting = tone === "warning" || tone === "danger";
+  return (
+    <View
+      accessibilityRole={alerting ? "alert" : "text"}
+      style={[{
+        flexDirection: "row", gap: spacing[100],
+        backgroundColor: t.soft, borderColor: t.border, borderWidth: 1,
+        borderRadius: radius.lg, padding: spacing[200],
+      }, props.style]}
+    >
+      <View style={{ paddingTop: spacing[25] }}>
+        <Icon name={props.icon ?? toneIcon(tone)} size={20} color={t.fg} />
+      </View>
+      <View style={{ flex: 1, gap: spacing[50] }}>
+        {props.title ? <Text style={txt(textStyles.title3, theme.text)}>{props.title}</Text> : null}
+        {props.body ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.body}</Text> : null}
+        {props.children}
+        {props.actionLabel && props.onAction ? (
+          <Pressable
+            accessibilityRole="button" accessibilityLabel={props.actionLabel} onPress={props.onAction}
+            style={({ pressed }) => ({ alignSelf: "flex-start", minHeight: minTouchTarget, justifyContent: "center", opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text style={txt(textStyles.body5, t.fg)}>{props.actionLabel}</Text>
+          </Pressable>
+        ) : null}
+        {props.action}
+      </View>
+    </View>
+  );
+}
+
+export function InlineAlert(props: {
+  tone?: Tone; title?: string; body?: string;
+  actionLabel?: string; onAction?: () => void;
+  icon?: IconName; style?: StyleProp<ViewStyle>;
+}) {
+  return <Banner {...props} />;
+}
+
+/* ---------------- StepIndicator ---------------- */
+export function StepIndicator(props: {
+  steps: number; current: number; label?: string; style?: StyleProp<ViewStyle>;
+}) {
+  const { theme } = useTheme();
+  const total = Math.max(1, Math.floor(props.steps));
+  const current = Math.max(0, Math.min(total - 1, Math.floor(props.current)));
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={props.label ?? "Step progress"}
+      accessibilityValue={{ min: 0, max: total, now: current + 1 }}
+      style={[{ gap: spacing[50] }, props.style]}
+    >
+      <View style={{ flexDirection: "row", gap: spacing[50] }}>
+        {Array.from({ length: total }).map((_, i) => (
+          <View
+            key={i}
+            style={{
+              flex: 1, height: 4, borderRadius: radius.full,
+              backgroundColor: i <= current ? theme.accent : theme.surfaceMuted,
+            }}
+          />
+        ))}
+      </View>
+      <Text style={txt(textStyles.caption5, theme.textMuted)}>{`Step ${current + 1} of ${total}`}</Text>
     </View>
   );
 }
 
 /* ---------------- EmptyState / ErrorState ---------------- */
-export function EmptyState(props: { title: string; body?: string; actionLabel?: string; onAction?: () => void }) {
+export function EmptyState(props: {
+  title: string; body?: string; actionLabel?: string; onAction?: () => void;
+  secondaryActionLabel?: string; onSecondaryAction?: () => void;
+  icon?: IconName; style?: StyleProp<ViewStyle>;
+}) {
   const { theme } = useTheme();
   return (
-    <Card style={{ alignItems: "flex-start" }}>
-      <Text accessibilityRole="header" style={txt(textStyles.title2, theme.text)}>{props.title}</Text>
-      {props.body ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.body}</Text> : null}
-      {props.actionLabel && props.onAction ? <Button label={props.actionLabel} variant="secondary" onPress={props.onAction} /> : null}
+    <Card style={[{ alignItems: "center", paddingVertical: spacing[300], gap: spacing[100] }, props.style]}>
+      {props.icon ? (
+        <View style={{
+          width: 56, height: 56, borderRadius: radius.full, backgroundColor: theme.surfaceMuted,
+          alignItems: "center", justifyContent: "center", marginBottom: spacing[50],
+        }}>
+          <Icon name={props.icon} size={24} color={theme.textMuted} />
+        </View>
+      ) : null}
+      <Text accessibilityRole="header" style={[txt(textStyles.title2, theme.text), { textAlign: "center" }]}>{props.title}</Text>
+      {props.body ? <Text style={[txt(textStyles.body6, theme.textMuted), { textAlign: "center" }]}>{props.body}</Text> : null}
+      {props.actionLabel && props.onAction ? (
+        <Button label={props.actionLabel} variant="secondary" onPress={props.onAction} style={{ marginTop: spacing[75] }} />
+      ) : null}
+      {props.secondaryActionLabel && props.onSecondaryAction ? (
+        <Button label={props.secondaryActionLabel} variant="ghost" onPress={props.onSecondaryAction} />
+      ) : null}
     </Card>
   );
 }
@@ -238,19 +835,25 @@ export function EmptyState(props: { title: string; body?: string; actionLabel?: 
 export function ErrorState(props: { title?: string; body?: string; onRetry?: () => void }) {
   const { theme } = useTheme();
   return (
-    <View accessibilityRole="alert" style={{
-      backgroundColor: theme.surface, borderColor: theme.danger, borderWidth: 1,
-      borderRadius: radius.lg, padding: spacing[200], gap: spacing[100],
-    }}>
-      <Text style={txt(textStyles.title2, theme.danger)}>{props.title ?? "Something went wrong"}</Text>
+    <View
+      accessibilityRole="alert"
+      style={{
+        backgroundColor: theme.dangerSoft, borderColor: theme.danger, borderWidth: 1,
+        borderRadius: radius.lg, padding: spacing[200], gap: spacing[100],
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
+        <Icon name="alert-circle" size={20} color={theme.danger} />
+        <Text style={[txt(textStyles.title2, theme.danger), { flex: 1 }]}>{props.title ?? "Something went wrong"}</Text>
+      </View>
       {props.body ? <Text style={txt(textStyles.body6, theme.text)}>{props.body}</Text> : null}
-      {props.onRetry ? <Button label="Try again" variant="secondary" onPress={props.onRetry} /> : null}
+      {props.onRetry ? <Button label="Try again" variant="secondary" icon="refresh" onPress={props.onRetry} /> : null}
     </View>
   );
 }
 
 /* ---------------- Skeleton ---------------- */
-export function Skeleton(props: { height?: number; width?: number | `${number}%`; label?: string }) {
+export function Skeleton(props: { height?: number; width?: number | `${number}%`; label?: string; radius?: number }) {
   const { theme } = useTheme();
   const reduced = useReducedMotion();
   const [opacity] = useState(() => new Animated.Value(0.55));
@@ -266,51 +869,45 @@ export function Skeleton(props: { height?: number; width?: number | `${number}%`
   return (
     <Animated.View
       accessibilityLabel={props.label ?? "Loading"} accessibilityRole="progressbar"
-      style={{ height: props.height ?? 20, width: props.width ?? "100%", borderRadius: radius.md, backgroundColor: theme.surfaceMuted, opacity }}
+      style={{
+        height: props.height ?? 20, width: props.width ?? "100%",
+        borderRadius: props.radius ?? radius.md, backgroundColor: theme.surfaceMuted, opacity,
+      }}
     />
   );
 }
 
-/* ---------------- ListRow ---------------- */
-export function ListRow(props: {
-  title: string; subtitle?: string; meta?: string; onPress?: () => void;
-  right?: React.ReactNode; accessibilityLabel?: string;
-}) {
-  const { theme } = useTheme();
-  const content = (
-    <>
-      <View style={{ flex: 1, gap: spacing[25] }}>
-        <Text style={txt(textStyles.title3, theme.text)}>{props.title}</Text>
-        {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
-        {props.meta ? <Text style={txt(textStyles.caption5, theme.textMuted)}>{props.meta}</Text> : null}
-      </View>
-      {props.right ?? (props.onPress ? <Icon name="caret-right" size={18} color={theme.textMuted} /> : null)}
-    </>
-  );
-  const style: ViewStyle = {
-    flexDirection: "row", alignItems: "center", gap: spacing[100], minHeight: minTouchTarget,
-    backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1,
-    borderRadius: radius.lg, padding: spacing[200],
-  };
-  if (!props.onPress) return <View style={style}>{content}</View>;
+export function SkeletonCard(props: { lines?: number; icon?: boolean; style?: StyleProp<ViewStyle> }) {
+  const lines = props.lines ?? 3;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={props.accessibilityLabel ?? props.title}
-      onPress={props.onPress} style={({ pressed }) => [style, { opacity: pressed ? 0.85 : 1 }]}>{content}</Pressable>
+    <Card style={props.style}>
+      {props.icon ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[100] }}>
+          <Skeleton height={40} width={40} radius={radius.md} />
+          <View style={{ flex: 1, gap: spacing[50] }}>
+            <Skeleton height={14} width="55%" />
+            <Skeleton height={12} width="35%" />
+          </View>
+        </View>
+      ) : null}
+      {Array.from({ length: lines }).map((_, i) => (
+        <Skeleton key={i} height={i === 0 ? 18 : 14} width={i === lines - 1 ? "62%" : "100%"} />
+      ))}
+    </Card>
   );
 }
 
-/* ---------------- Badge ---------------- */
-export function Badge(props: { label: string; tone?: "neutral" | "success" | "warning" | "danger" | "accent" }) {
+/* ---------------- Divider ---------------- */
+export function Divider(props: { label?: string; style?: StyleProp<ViewStyle> }) {
   const { theme } = useTheme();
-  const tone = props.tone ?? "neutral";
-  const color = tone === "success" ? theme.success : tone === "warning" ? theme.warning
-    : tone === "danger" ? theme.danger : tone === "accent" ? theme.accent : theme.textMuted;
+  if (!props.label) {
+    return <View style={[{ height: StyleSheet.hairlineWidth, backgroundColor: theme.border }, props.style]} />;
+  }
   return (
-    <View style={{
-      alignSelf: "flex-start", borderWidth: 1, borderColor: color, borderRadius: radius.full,
-      paddingHorizontal: spacing[100], paddingVertical: spacing[25], backgroundColor: theme.surface,
-    }}>
-      <Text style={txt(textStyles.caption4, color)}>{props.label}</Text>
+    <View style={[{ flexDirection: "row", alignItems: "center", gap: spacing[100] }, props.style]}>
+      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.border }} />
+      <Text style={caps(theme.textMuted)}>{props.label}</Text>
+      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.border }} />
     </View>
   );
 }
@@ -320,10 +917,14 @@ export function Disclaimer(props: { compact?: boolean }) {
   const { theme } = useTheme();
   return (
     <View accessibilityRole="text" style={{
+      flexDirection: "row", gap: spacing[75], alignItems: "flex-start",
       backgroundColor: theme.surfaceMuted, borderRadius: radius.md,
       paddingHorizontal: spacing[200], paddingVertical: props.compact ? spacing[75] : spacing[100],
     }}>
-      <Text style={txt(props.compact ? textStyles.caption5 : textStyles.body6, theme.textMuted)}>{DISCLAIMER}</Text>
+      <View style={{ paddingTop: spacing[25] }}>
+        <Icon name="shield" size={14} color={theme.textMuted} />
+      </View>
+      <Text style={[txt(props.compact ? textStyles.caption5 : textStyles.body6, theme.textMuted), { flex: 1 }]}>{DISCLAIMER}</Text>
     </View>
   );
 }
@@ -335,8 +936,12 @@ export function AiOutputView(props: { output: AiOutput }) {
   return (
     <Card>
       <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap", alignItems: "center" }}>
-        <Badge label={o.kind === "abstention" ? "No verified answer" : "AI-generated — review required"} tone={o.kind === "abstention" ? "warning" : "accent"} />
-        {o.reviewRequired ? <Badge label="Clinician review required" tone="warning" /> : null}
+        <Badge
+          label={o.kind === "abstention" ? "No verified answer" : "AI-generated — review required"}
+          tone={o.kind === "abstention" ? "warning" : "accent"}
+          icon={o.kind === "abstention" ? "warning" : "sparkle"}
+        />
+        {o.reviewRequired ? <Badge label="Clinician review required" tone="warning" icon="shield" /> : null}
       </View>
       <Text style={txt(textStyles.body3, theme.text)}>{o.summary}</Text>
 
@@ -350,7 +955,7 @@ export function AiOutputView(props: { output: AiOutput }) {
 
       {o.kind === "lab_table" && o.items.map((item, i) => (
         <View key={`${item.name}-${i}`} style={{
-          gap: spacing[25], borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
+          gap: spacing[50], borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
           borderTopColor: theme.border, paddingTop: i === 0 ? 0 : spacing[100],
         }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75], flexWrap: "wrap" }}>
@@ -428,7 +1033,7 @@ export function LabTrendChart(props: {
         {props.referenceHigh !== undefined ? <Line x1={pad} x2={width - pad} y1={y(props.referenceHigh)} y2={y(props.referenceHigh)} stroke={theme.success} strokeWidth={1} strokeDasharray="4 4" /> : null}
         <Line x1={pad} x2={pad} y1={pad} y2={height - pad} stroke={theme.border} strokeWidth={1} />
         <Line x1={pad} x2={width - pad} y1={height - pad} y2={height - pad} stroke={theme.border} strokeWidth={1} />
-        {pts.length > 1 ? <Polyline points={line} fill="none" stroke={theme.accent} strokeWidth={2.5} /> : null}
+        {pts.length > 1 ? <Polyline points={line} fill="none" stroke={theme.accent} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" /> : null}
         {pts.map((p, i) => <Circle key={i} cx={x(i)} cy={y(p.value)} r={4} fill={theme.accent} />)}
       </Svg>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -467,6 +1072,7 @@ export function ProgressBar(props: { value: number; label?: string }) {
 /* ---------------- ToggleRow ---------------- */
 export function ToggleRow(props: {
   title: string; subtitle?: string; value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean;
+  icon?: IconName;
 }) {
   const { theme } = useTheme();
   return (
@@ -475,6 +1081,14 @@ export function ToggleRow(props: {
       backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1,
       borderRadius: radius.lg, padding: spacing[200],
     }}>
+      {props.icon ? (
+        <View style={{
+          width: 40, height: 40, borderRadius: radius.md, backgroundColor: theme.surfaceMuted,
+          alignItems: "center", justifyContent: "center",
+        }}>
+          <Icon name={props.icon} size={20} color={theme.textMuted} />
+        </View>
+      ) : null}
       <View style={{ flex: 1, gap: spacing[25] }}>
         <Text style={txt(textStyles.title3, theme.text)}>{props.title}</Text>
         {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
@@ -482,7 +1096,7 @@ export function ToggleRow(props: {
       <Switch
         accessibilityLabel={props.title} accessibilityRole="switch" accessibilityState={{ checked: props.value, disabled: !!props.disabled }}
         value={props.value} onValueChange={props.onValueChange} disabled={props.disabled}
-        trackColor={{ false: theme.border, true: theme.accent }} thumbColor={theme.surface}
+        trackColor={{ false: theme.borderStrong, true: theme.accent }} thumbColor={theme.surface}
       />
     </View>
   );
@@ -490,13 +1104,14 @@ export function ToggleRow(props: {
 
 /* ---------------- SegmentedControl ---------------- */
 export function SegmentedControl<T extends string>(props: {
-  options: { label: string; value: T }[]; value: T; onChange: (v: T) => void; accessibilityLabel?: string;
+  options: { label: string; value: T; icon?: IconName }[]; value: T; onChange: (v: T) => void; accessibilityLabel?: string;
 }) {
   const { theme } = useTheme();
   return (
     <View accessibilityLabel={props.accessibilityLabel} style={{
       flexDirection: "row", backgroundColor: theme.surfaceMuted, borderRadius: radius.md,
       padding: spacing[50], gap: spacing[50],
+      borderWidth: 1, borderColor: theme.border,
     }}>
       {props.options.map((opt) => {
         const selected = opt.value === props.value;
@@ -505,9 +1120,13 @@ export function SegmentedControl<T extends string>(props: {
             accessibilityState={{ selected }} onPress={() => props.onChange(opt.value)}
             style={({ pressed }) => ({
               flex: 1, minHeight: minTouchTarget, alignItems: "center", justifyContent: "center",
+              flexDirection: "row", gap: spacing[50],
               borderRadius: radius.sm, paddingHorizontal: spacing[75],
-              backgroundColor: selected ? theme.surface : "transparent", opacity: pressed ? 0.85 : 1,
+              backgroundColor: selected ? theme.surface : "transparent",
+              borderWidth: selected ? 1 : 0, borderColor: theme.border,
+              opacity: pressed ? 0.85 : 1,
             })}>
+            {opt.icon ? <Icon name={opt.icon} size={16} color={selected ? theme.text : theme.textMuted} /> : null}
             <Text style={[txt(textStyles.body5, selected ? theme.text : theme.textMuted), { textAlign: "center" }]}>{opt.label}</Text>
           </Pressable>
         );

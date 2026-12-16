@@ -5,9 +5,10 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold } from "@expo-google-fonts/manrope";
-import { spacing, textStyles } from "@medora/design-system";
+import { contentMaxWidth, radius, spacing, textStyles } from "@medora/design-system";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeProvider";
-import { Button, Disclaimer, Skeleton } from "../src/ui/components";
+import { Badge, Banner, Button, Disclaimer, Skeleton } from "../src/ui/components";
+import { Icon } from "../src/ui/icons";
 import { initI18n } from "../src/i18n";
 import { useApp } from "../src/features/hooks";
 import { useAppStore } from "../src/state/store";
@@ -64,24 +65,40 @@ function LockGate({ children }: { children: React.ReactNode }) {
     } finally { setBusy(false); }
   };
   return (
-    <View style={{
-      flex: 1, backgroundColor: theme.background,
-      paddingHorizontal: spacing[300],
-      paddingTop: Math.max(insets.top, spacing[300]),
-      paddingBottom: Math.max(insets.bottom, spacing[300]),
-      justifyContent: "center", gap: spacing[200],
-    }}>
-      <Text accessibilityRole="header" style={{ ...textStyles.heading5, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>Medora is locked</Text>
-      <Text style={{ ...textStyles.body3, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-        {demoFallback
-          ? `${vaultStatus.label}. ${vaultStatus.message}`
-          : biometric === false
-            ? "Biometrics are not available on this device. Unlock with your device passcode to open your local vault."
-            : "Unlock with biometrics or your device passcode to open your local vault. Records never leave this device in local-only mode."}
-      </Text>
-      {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, color: theme.danger, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
-      <Button label="Unlock Medora" loading={busy} onPress={unlock} />
-      <Disclaimer compact />
+    <View style={{ flex: 1, backgroundColor: theme.background }}>
+      <View style={{
+        flex: 1, justifyContent: "center",
+        paddingHorizontal: spacing[300],
+        paddingTop: Math.max(insets.top, spacing[300]),
+        paddingBottom: Math.max(insets.bottom, spacing[300]),
+      }}>
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center", gap: spacing[200] }}>
+          <View style={{
+            width: 56, height: 56, borderRadius: radius.full, backgroundColor: theme.accentSoft,
+            alignItems: "center", justifyContent: "center",
+          }}>
+            <Icon name="lock" size={26} color={theme.accent} />
+          </View>
+          <Badge
+            label={demoFallback ? "Non-production vault" : "Encrypted local vault"}
+            tone={demoFallback ? "warning" : "accent"}
+            icon="shield"
+          />
+          <Text accessibilityRole="header" style={{ ...textStyles.heading5, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>
+            Medora is locked
+          </Text>
+          <Text style={{ ...textStyles.body3, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
+            {demoFallback
+              ? `${vaultStatus.label}. ${vaultStatus.message}`
+              : biometric === false
+                ? "Biometrics are not available on this device. Unlock with your device passcode to open your local vault."
+                : "Unlock with biometrics or your device passcode to open your local vault. Records never leave this device in local-only mode."}
+          </Text>
+          {error ? <Banner tone="danger" body={error} /> : null}
+          <Button label="Unlock Medora" icon="unlock" loading={busy} onPress={unlock} />
+          <Disclaimer compact />
+        </View>
+      </View>
     </View>
   );
 }
@@ -109,7 +126,9 @@ function RootNavigator() {
         borderTopColor: theme.border,
         backgroundColor: theme.background,
       }}>
-        <Disclaimer compact />
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" }}>
+          <Disclaimer compact />
+        </View>
       </View>
     </View>
   );
@@ -139,10 +158,15 @@ export default function RootLayout() {
           {ready ? (
             <LockGate><RootNavigator /></LockGate>
           ) : (
-            <View style={{ flex: 1, padding: spacing[300], gap: spacing[200], justifyContent: "center" }} accessibilityLabel="Loading Medora">
-              <Skeleton height={36} width="60%" />
-              <Skeleton height={20} />
-              <Skeleton height={20} width="80%" />
+            <View
+              style={{ flex: 1, padding: spacing[300], justifyContent: "center", alignItems: "center" }}
+              accessibilityLabel="Loading Medora"
+            >
+              <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: spacing[200] }}>
+                <Skeleton height={36} width="60%" />
+                <Skeleton height={20} />
+                <Skeleton height={20} width="80%" />
+              </View>
             </View>
           )}
         </ThemeProvider>
@@ -154,12 +178,26 @@ export default function RootLayout() {
 /** Expo Router error boundary: a render/native-bridge throw shows a
  * recoverable screen instead of killing the app on open. */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  const { theme } = useTheme();
   return (
-    <View style={{ flex: 1, backgroundColor: "#FAFAF7", padding: spacing[300], justifyContent: "center", gap: spacing[200] }}>
-      <Text accessibilityRole="header" style={{ ...textStyles.heading5, color: "#161713", fontFamily: "Manrope_600SemiBold" }}>Medora hit a startup problem</Text>
-      <Text style={{ ...textStyles.body3, color: "#5C5E57", fontFamily: "Manrope_400Regular" }}>{error?.message ?? "Unknown error"}</Text>
-      <Button label="Try again" onPress={retry} />
-      <Disclaimer compact />
+    <View style={{ flex: 1, backgroundColor: theme.background, padding: spacing[300], justifyContent: "center" }}>
+      <View style={{ width: "100%", maxWidth: contentMaxWidth, alignSelf: "center", gap: spacing[200] }}>
+        <View style={{
+          width: 56, height: 56, borderRadius: radius.full, backgroundColor: theme.dangerSoft,
+          alignItems: "center", justifyContent: "center",
+        }}>
+          <Icon name="alert-circle" size={26} color={theme.danger} />
+        </View>
+        <Badge label="Startup problem" tone="danger" icon="alert-circle" />
+        <Text accessibilityRole="header" style={{ ...textStyles.heading5, color: theme.text, fontFamily: "Manrope_600SemiBold" }}>
+          Medora hit a startup problem
+        </Text>
+        <Text style={{ ...textStyles.body3, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
+          {error?.message ?? "Unknown error"}
+        </Text>
+        <Button label="Try again" icon="refresh" onPress={retry} />
+        <Disclaimer compact />
+      </View>
     </View>
   );
 }
