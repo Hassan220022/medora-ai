@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
@@ -104,20 +105,28 @@ def get_or_create_identity(session: Session, principal: AuthPrincipal) -> Identi
     display_name = claims.get("name") if isinstance(claims, dict) else None
 
     if identity is None:
+        # Assign the id up front so the RLS identity context is set before
+        # the INSERT/any flush (identities policies require it).
         identity = Identity(
+            id=str(uuid.uuid4()),
             oidc_subject=principal.subject,
             email=getattr(principal, "email", None),
             display_name=display_name,
             role=role or Role.PATIENT.value,
             mfa_enabled=bool(getattr(principal, "mfa", False)),
         )
+        set_rls_setting(session, "app.identity_id", identity.id)
         session.add(identity)
         session.flush()
-        set_rls_setting(session, "app.identity_id", identity.id)
         return identity
 
     if identity.deleted_at is not None:
         raise ApiError(403, "account_deleted", "This account has been deleted.")
+
+    # RLS: identities_update requires id = current_setting('app.identity_id').
+    # Set it before mutating or flushing, or the UPDATE matches 0 rows on
+    # Neon and SQLAlchemy raises StaleDataError (500).
+    set_rls_setting(session, "app.identity_id", identity.id)
 
     email = getattr(principal, "email", None)
     if email:
@@ -128,7 +137,6 @@ def get_or_create_identity(session: Session, principal: AuthPrincipal) -> Identi
     if display_name:
         identity.display_name = display_name
     session.flush()
-    set_rls_setting(session, "app.identity_id", identity.id)
     return identity
 
 
