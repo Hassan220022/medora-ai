@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,7 +39,8 @@ export default function Conversations() {
   });
   const snippets = previews.data ?? {};
 
-  const weekAgo = useMemo(() => Date.now() - 7 * 24 * 60 * 60 * 1000, []);
+  // Lazy state init captures the 7-day cutoff once (avoids impure Date.now in render body).
+  const [weekAgo] = useState(() => Date.now() - 7 * 24 * 60 * 60 * 1000);
   const inRange = (iso?: string | null) => {
     if (range === "all") return true;
     if (!iso) return false;

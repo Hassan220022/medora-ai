@@ -1,5 +1,6 @@
 import React from "react";
 import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
+import { lightTheme } from "@medora/design-system";
 
 /**
  * Phosphor-style stroke glyphs for Medora.
@@ -520,7 +521,7 @@ function Glyph({ name, s }: { name: IconName; s: StrokeProps }): React.ReactElem
 export function Icon({
   name,
   size = 20,
-  color = "#161713",
+  color = lightTheme.text,
   strokeWidth = 1.75,
 }: {
   name: IconName;

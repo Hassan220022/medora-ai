@@ -61,7 +61,7 @@ export default function Medications() {
       await queryClient.invalidateQueries({ queryKey: ["medications", scopeId] });
     }, true);
 
-  const all: any[] = medications.data ?? [];
+  const all: any[] = useMemo(() => medications.data ?? [], [medications.data]);
   const active = useMemo(() => all.filter((m: any) => !m.stoppedAt), [all]);
   const past = useMemo(() => all.filter((m: any) => !!m.stoppedAt), [all]);
 

@@ -50,7 +50,7 @@ export default function ReferenceLibrary() {
 
   const expired = (pack: any) => pack.expiresAt && new Date(pack.expiresAt) < new Date();
 
-  const allPacks: any[] = packs.data ?? [];
+  const allPacks: any[] = useMemo(() => packs.data ?? [], [packs.data]);
   const visiblePacks = useMemo(() => allPacks.filter((pack: any) =>
     filter === "all" || (filter === "expired" ? !!expired(pack) : !expired(pack))),
   [allPacks, filter]);

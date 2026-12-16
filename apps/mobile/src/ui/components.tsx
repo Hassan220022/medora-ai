@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
 import { Icon, type IconName } from "./icons";
 import {
-  contentMaxWidth, minTouchTarget, radius, spacing, textStyles, typeScale,
+  contentMaxWidth, minTouchTarget, radius, spacing, textStyles,
   type Theme,
 } from "@medora/design-system";
 import { DISCLAIMER } from "@medora/medical-policy";
@@ -75,7 +75,7 @@ function cardPalette(theme: Theme, variant: CardVariant): { bg: string; border: 
     case "danger": return { bg: theme.dangerSoft, border: theme.danger };
     case "elevated": return {
       bg: theme.surfaceElevated, border: theme.border,
-      shadow: { shadowColor: "#000000", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+      shadow: { shadowColor: theme.shadow, shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
     };
     default: return { bg: theme.surface, border: theme.border };
   }
@@ -140,7 +140,7 @@ export function Screen(props: {
           <Icon name="caret-left" size={22} color={theme.text} />
         </Pressable>
       ) : null}
-      <View style={{ flex: 1, gap: spacing[25] }}>
+      <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
         {props.eyebrow ? <Text style={caps(theme.accent)}>{props.eyebrow}</Text> : null}
         {props.title ? (
           <Text accessibilityRole="header" style={txt(props.eyebrow ? textStyles.heading6 : textStyles.heading5, theme.text)}>
@@ -230,14 +230,14 @@ export function HeroHeader(props: {
             <Icon name={props.icon} size={22} color={t.fg} />
           </View>
         ) : null}
-        <View style={{ flex: 1, gap: spacing[25] }}>
+        <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
           {props.eyebrow ? <Text style={caps(t.fg)}>{props.eyebrow}</Text> : null}
           <Text accessibilityRole="header" style={txt(props.compact ? textStyles.heading6 : textStyles.heading5, theme.text)}>
             {props.title}
           </Text>
           {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
           {props.badge ? (
-            <View style={{ flexDirection: "row", marginTop: spacing[50] }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: spacing[50] }}>
               <Badge label={props.badge} tone={props.badgeTone ?? tone} />
             </View>
           ) : null}
@@ -354,7 +354,7 @@ export function Button(props: {
     >
       {props.loading ? <ActivityIndicator color={fg} size="small" /> : null}
       {iconEl && props.iconPosition !== "trailing" ? iconEl : null}
-      <Text style={[txt(sm ? textStyles.buttonSm : textStyles.buttonMd, fg), { textAlign: "center" }]}>{props.label}</Text>
+      <Text style={[txt(sm ? textStyles.buttonSm : textStyles.buttonMd, fg), { textAlign: "center", flexShrink: 1 }]}>{props.label}</Text>
       {iconEl && props.iconPosition === "trailing" ? iconEl : null}
     </Pressable>
   );
@@ -426,7 +426,7 @@ export function ActionChip(props: {
       }, props.style]}
     >
       {props.icon ? <Icon name={props.icon} size={16} color={fg} /> : null}
-      <Text style={txt(textStyles.body5, fg)}>{props.label}</Text>
+      <Text style={[txt(textStyles.body5, fg), { flexShrink: 1 }]}>{props.label}</Text>
       {props.count !== undefined ? (
         <Text style={txt(textStyles.caption5, selected ? theme.onAccent : theme.textMuted)}>{props.count}</Text>
       ) : null}
@@ -542,9 +542,9 @@ export function SectionHeader(props: {
       {props.overline ? <Text style={caps(theme.textMuted)}>{props.overline}</Text> : null}
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing[100] }}>
         <View style={{ flex: 1, gap: spacing[25] }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75] }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75], flexWrap: "wrap" }}>
             {props.icon ? <Icon name={props.icon} size={18} color={theme.textMuted} /> : null}
-            <Text accessibilityRole="header" style={txt(textStyles.heading6, theme.text)}>{props.title}</Text>
+            <Text accessibilityRole="header" style={[txt(textStyles.heading6, theme.text), { flexShrink: 1 }]}>{props.title}</Text>
             {props.count !== undefined ? (
               <View style={{
                 paddingHorizontal: spacing[75], paddingVertical: spacing[25],
@@ -602,7 +602,7 @@ export function MetricTile(props: {
   );
   const style: ViewStyle = {
     flex: 1,
-    minWidth: 0,
+    minWidth: 120,
     gap: spacing[50],
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -628,7 +628,7 @@ export function MetricRow(props: {
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[{ flexDirection: "row", gap: spacing[100] }, props.style]}>
+    <View style={[{ flexDirection: "row", flexWrap: "wrap", gap: spacing[100] }, props.style]}>
       {props.items.map((item, i) => (
         <MetricTile
           key={`${item.label}-${i}`}
@@ -664,9 +664,9 @@ export function ListItem(props: {
           <Icon name={props.icon} size={20} color={props.iconTone ? t.fg : theme.textMuted} />
         </View>
       ) : null}
-      <View style={{ flex: 1, gap: spacing[25] }}>
+      <View style={{ flex: 1, minWidth: 0, gap: spacing[25] }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[75], flexWrap: "wrap" }}>
-          <Text style={txt(textStyles.title3, theme.text)}>{props.title}</Text>
+          <Text style={[txt(textStyles.title3, theme.text), { flexShrink: 1 }]}>{props.title}</Text>
           {props.badge ? <Badge label={props.badge} tone={props.badgeTone ?? "neutral"} /> : null}
         </View>
         {props.subtitle ? <Text style={txt(textStyles.body6, theme.textMuted)}>{props.subtitle}</Text> : null}
@@ -715,12 +715,13 @@ export function Badge(props: {
   return (
     <View style={[{
       alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: spacing[50],
+      flexShrink: 1, maxWidth: "100%",
       borderWidth: 1, borderColor: t.border, borderRadius: radius.full,
       paddingHorizontal: spacing[100], paddingVertical: spacing[25],
       backgroundColor: t.soft,
     }, props.style]}>
       {props.icon ? <Icon name={props.icon} size={12} color={t.fg} /> : null}
-      <Text style={txt(textStyles.caption4, t.fg)}>{props.label}</Text>
+      <Text style={[txt(textStyles.caption4, t.fg), { flexShrink: 1 }]}>{props.label}</Text>
     </View>
   );
 }
@@ -1047,7 +1048,7 @@ export function LabTrendChart(props: {
       ) : (
         <Text style={txt(textStyles.caption5, theme.textMuted)}>No printed reference range was confirmed, so no range band is shown.</Text>
       )}
-      <Text style={{ fontSize: typeScale.xs.fontSize, lineHeight: typeScale.xs.lineHeight, color: theme.textMuted }}>
+      <Text style={txt(textStyles.caption5, theme.textMuted)}>
         Values: {pts.map((p) => `${p.label} ${p.value}`).join(" · ")}
       </Text>
     </View>
@@ -1119,7 +1120,7 @@ export function SegmentedControl<T extends string>(props: {
           <Pressable key={opt.value} accessibilityRole="button" accessibilityLabel={opt.label}
             accessibilityState={{ selected }} onPress={() => props.onChange(opt.value)}
             style={({ pressed }) => ({
-              flex: 1, minHeight: minTouchTarget, alignItems: "center", justifyContent: "center",
+              flex: 1, flexShrink: 1, minWidth: 0, minHeight: minTouchTarget, alignItems: "center", justifyContent: "center",
               flexDirection: "row", gap: spacing[50],
               borderRadius: radius.sm, paddingHorizontal: spacing[75],
               backgroundColor: selected ? theme.surface : "transparent",
@@ -1127,7 +1128,7 @@ export function SegmentedControl<T extends string>(props: {
               opacity: pressed ? 0.85 : 1,
             })}>
             {opt.icon ? <Icon name={opt.icon} size={16} color={selected ? theme.text : theme.textMuted} /> : null}
-            <Text style={[txt(textStyles.body5, selected ? theme.text : theme.textMuted), { textAlign: "center" }]}>{opt.label}</Text>
+            <Text style={[txt(textStyles.body5, selected ? theme.text : theme.textMuted), { textAlign: "center", flexShrink: 1 }]}>{opt.label}</Text>
           </Pressable>
         );
       })}

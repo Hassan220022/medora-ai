@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type ColorValue } from "react-native";
 import { Tabs } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { radius, spacing } from "@medora/design-system";
+import { fontFace, radius, spacing, typeScale } from "@medora/design-system";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import { Icon, type IconName } from "../../src/ui/icons";
 
@@ -19,8 +19,8 @@ export default function PatientLayout() {
       <Text
         numberOfLines={1}
         style={{
-          fontFamily: focused ? "Manrope_600SemiBold" : "Manrope_500Medium",
-          fontSize: 12, lineHeight: 16,
+          fontFamily: focused ? fontFace.semibold : fontFace.medium,
+          ...typeScale.xs,
           color: typeof color === "string" ? color : theme.textMuted,
           textAlign: "center",
         }}
@@ -50,7 +50,7 @@ export default function PatientLayout() {
         elevation: 0,
         shadowOpacity: 0,
       },
-      tabBarLabelStyle: { fontFamily: "Manrope_500Medium", fontSize: 12, lineHeight: 16 },
+      tabBarLabelStyle: { fontFamily: fontFace.medium, ...typeScale.xs },
       tabBarHideOnKeyboard: true,
       sceneStyle: { backgroundColor: theme.background },
     }}>

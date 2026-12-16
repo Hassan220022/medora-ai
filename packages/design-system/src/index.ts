@@ -46,6 +46,8 @@ export interface Theme {
   /** Additive semantic tokens (backward compatible: all prior keys remain). */
   surfaceElevated: string; borderStrong: string;
   accentSoft: string; successSoft: string; warningSoft: string; dangerSoft: string;
+  /** Neutral elevation shadow color (same in light and dark; never a surface). */
+  shadow: string;
 }
 export const lightTheme: Theme = {
   background: "#FAFAF7", surface: "#FFFFFF", surfaceMuted: "#F1F0EA", text: "#161713",
@@ -53,6 +55,7 @@ export const lightTheme: Theme = {
   success: "#168A4C", warning: "#9A6B00", danger: "#B3261E", focus: "#0E6B5C",
   surfaceElevated: "#FFFFFF", borderStrong: "#CFCCC0",
   accentSoft: "#E4F1EE", successSoft: "#E6F4EC", warningSoft: "#FBF1DC", dangerSoft: "#FBE9E7",
+  shadow: "#000000",
 };
 export const darkTheme: Theme = {
   background: "#000000", surface: "#141615", surfaceMuted: "#1F2120", text: "#F4F4F0",
@@ -60,6 +63,7 @@ export const darkTheme: Theme = {
   success: "#4CC38A", warning: "#E5B84B", danger: "#F28B82", focus: "#3EC6AE",
   surfaceElevated: "#181818", borderStrong: "#3D413F",
   accentSoft: "#0C2B26", successSoft: "#0E2A1E", warningSoft: "#2C2310", dangerSoft: "#2E1614",
+  shadow: "#000000",
 };
 
 export const motion = {

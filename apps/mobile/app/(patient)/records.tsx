@@ -61,7 +61,7 @@ export default function Records() {
     return list;
   }, [all, kind, stateFilter]);
 
-  const stored: any[] = documents.data ?? [];
+  const stored: any[] = useMemo(() => documents.data ?? [], [documents.data]);
   const confirmedCount = stored.filter((d) => d.extractionState === "confirmed").length;
   const reviewCount = stored.length - confirmedCount;
 

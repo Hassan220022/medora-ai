@@ -42,9 +42,9 @@ export default function SummaryExport() {
     () => (observations.data ?? []).filter((o: any) => o.validationState === "confirmed"),
     [observations.data],
   );
-  const meds: any[] = medications.data ?? [];
-  const docs: any[] = documents.data ?? [];
-  const visits: any[] = encounters.data ?? [];
+  const meds: any[] = useMemo(() => medications.data ?? [], [medications.data]);
+  const docs: any[] = useMemo(() => documents.data ?? [], [documents.data]);
+  const visits: any[] = useMemo(() => encounters.data ?? [], [encounters.data]);
 
   const deterministicSummary = useMemo(() => {
     const lines: string[] = [

@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
-import { fontFace, radius, spacing, textStyles } from "@medora/design-system";
+import { fontFace, minTouchTarget, radius, spacing, textStyles } from "@medora/design-system";
 import {
   Badge, Button, Card, EmptyState, ErrorState, FilterChips, LabTrendChart, MetricRow,
   Screen, SectionHeader,
@@ -36,6 +36,7 @@ function LabValueRow(props: { observation: any; active?: boolean; onPress: () =>
       accessibilityState={{ selected: !!props.active }}
       onPress={props.onPress}
       style={({ pressed }) => ({
+        minHeight: minTouchTarget,
         gap: spacing[75],
         backgroundColor: theme.surface,
         borderColor: props.active ? theme.accent : theme.border,
@@ -46,7 +47,7 @@ function LabValueRow(props: { observation: any; active?: boolean; onPress: () =>
       })}
     >
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: spacing[100] }}>
-        <Text style={{ ...textStyles.title3, color: theme.text, fontFamily: fontFace.medium, flex: 1 }}>
+        <Text style={{ ...textStyles.title3, color: theme.text, fontFamily: fontFace.medium, flex: 1, minWidth: 0 }}>
           {o.name}
         </Text>
         <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: fontFace.semibold }}>

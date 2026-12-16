@@ -50,7 +50,6 @@ function QuickAction(props: {
 export default function PatientHome() {
   const router = useRouter();
   const { t } = useTranslation();
-  const { theme } = useTheme();
   const app = useApp();
   const { scopeId, current } = usePatientScope();
   const documents = useDocuments(scopeId);
