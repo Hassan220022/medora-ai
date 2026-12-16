@@ -1,14 +1,17 @@
 """Signed model / reference manifests (contracts: ModelManifestSchema).
 
-Signing is HMAC-SHA256 over canonical JSON. NOTE: HMAC is a shared-secret
-scheme suitable for server-to-server integrity; before public release the
-release manifest should move to an asymmetric signature verified against a
-public key embedded in the app (see model-registry README), with the HMAC
-key held only server-side meanwhile. Never ship the signing key in a client.
+Model manifests are signed with Ed25519 over the exact canonical JSON the
+native verifier expects (``canonicalizeManifestForSigning`` in
+apps/mobile/modules/model-download/src/manifest.ts), so the freshly
+presigned chunk URLs are covered by the signature. When
+``MODEL_MANIFEST_SIGNING_PRIVATE_KEY`` is not configured, the legacy
+HMAC-SHA256 path is preserved (reference manifests and local tests).
+Never ship the signing key in a client.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -17,6 +20,9 @@ from typing import Any
 
 from app.domain.models import ModelVersion, ReferenceVersion
 from app.services.r2 import model_bucket, model_chunk_key, presign_r2_url, r2_configured, setting
+
+#: Six hours is comfortably enough to finish a ~4.7 GB chunked download.
+MODEL_CHUNK_URL_TTL_SECONDS = 6 * 3600
 
 
 def canonical_json(obj: Any) -> str:
@@ -38,6 +44,88 @@ def canonical_json(obj: Any) -> str:
 
 def _key_bytes(key: str | bytes) -> bytes:
     return key if isinstance(key, bytes) else str(key).encode("utf-8")
+
+
+def _decode_b64(value: str) -> bytes:
+    raw = "".join(str(value).split())
+    raw = raw.replace("-", "+").replace("_", "/")
+    raw += "=" * (-len(raw) % 4)
+    return base64.b64decode(raw, validate=True)
+
+
+def canonical_model_manifest_json(payload: dict[str, Any]) -> str:
+    """Exact bytes the release Ed25519 key signs.
+
+    Mirrors ``canonicalizeManifestForSigning`` in the mobile manifest module:
+    drop ``signature``, lowercase ``sha256`` and every chunk ``sha256``, sort
+    chunks by integer ``index``, sort ``supportedFeatures`` lexicographically,
+    then recursively sorted object keys with compact separators and UTF-8.
+    """
+    normalized: dict[str, Any] = {
+        key: value for key, value in payload.items() if key != "signature"
+    }
+    sha = normalized.get("sha256")
+    if isinstance(sha, str):
+        normalized["sha256"] = sha.lower()
+
+    raw_chunks = normalized.get("chunks")
+    if isinstance(raw_chunks, list):
+        chunks: list[Any] = []
+        for raw in raw_chunks:
+            if isinstance(raw, dict):
+                chunk = dict(raw)
+                chunk_sha = chunk.get("sha256")
+                if isinstance(chunk_sha, str):
+                    chunk["sha256"] = chunk_sha.lower()
+                chunks.append(chunk)
+            else:
+                chunks.append(raw)
+        chunks.sort(
+            key=lambda item: int(item.get("index", 0))
+            if isinstance(item, dict)
+            else 0
+        )
+        normalized["chunks"] = chunks
+
+    features = normalized.get("supportedFeatures")
+    if isinstance(features, list):
+        normalized["supportedFeatures"] = sorted(features)
+
+    return canonical_json(normalized)
+
+
+def sign_manifest_ed25519(payload: dict[str, Any], private_key_b64: str) -> str:
+    """Base64 Ed25519 signature (64 bytes) over the canonical manifest JSON."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+        Ed25519PrivateKey,
+    )
+
+    private_key = Ed25519PrivateKey.from_private_bytes(_decode_b64(private_key_b64))
+    signature = private_key.sign(canonical_model_manifest_json(payload).encode("utf-8"))
+    return base64.b64encode(signature).decode("ascii")
+
+
+def verify_manifest_ed25519(
+    payload: dict[str, Any], signature: str | None, public_key_b64: str
+) -> bool:
+    """Verify a base64 Ed25519 manifest signature against a raw public key."""
+    if not signature:
+        return False
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    try:
+        raw_signature = _decode_b64(signature)
+        if len(raw_signature) != 64:
+            return False
+        public_key = Ed25519PublicKey.from_public_bytes(_decode_b64(public_key_b64))
+        public_key.verify(
+            raw_signature,
+            canonical_model_manifest_json(payload).encode("utf-8"),
+        )
+        return True
+    except (InvalidSignature, ValueError, TypeError):
+        return False
 
 
 def sign_manifest(payload: dict[str, Any], key: str | bytes) -> str:
@@ -66,6 +154,14 @@ def _signing_key(settings: Any) -> str | None:
         "manifest_hmac_key",
         "signing_key",
         "model_manifest_signing_key",
+    )
+
+
+def _ed25519_signing_key(settings: Any) -> str | None:
+    return setting(
+        settings,
+        "model_manifest_signing_private_key",
+        "manifest_signing_private_key",
     )
 
 
@@ -107,7 +203,12 @@ def model_manifest_payload(
         url = chunk.get("url") or ""
         if not url and r2_configured(settings):
             key = chunk.get("key") or model_chunk_key(row.model_id, row.revision, index)
-            url = presign_r2_url(settings, model_bucket(settings), key)
+            url = presign_r2_url(
+                settings,
+                model_bucket(settings),
+                key,
+                expires_seconds=MODEL_CHUNK_URL_TTL_SECONDS,
+            )
         chunks.append(
             {
                 "index": index,
@@ -132,6 +233,13 @@ def model_manifest_payload(
         "signature": row.signature or "",
         "revoked": bool(row.revoked),
     }
+    private_key = _ed25519_signing_key(settings)
+    if private_key:
+        # Sign the final payload as served, including the freshly presigned
+        # R2 chunk URLs. Ed25519 is deterministic, so re-signing the same
+        # payload yields the same signature.
+        payload["signature"] = sign_manifest_ed25519(payload, private_key)
+        return payload
     return _maybe_sign(payload, settings)
 
 

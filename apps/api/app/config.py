@@ -98,8 +98,18 @@ class Settings:
     )
 
     # --- Model manifest signing (empty until provisioned) ---
+    # Legacy HMAC-SHA256 key (kept for reference manifests and local tests).
     manifest_signing_key: str = field(
         default_factory=lambda: _env("MANIFEST_SIGNING_KEY")
+    )
+    # Release Ed25519 keypair (base64, raw 32-byte seed / raw 32-byte public
+    # key). The private half lives only in the secret manager; when present,
+    # model manifests are freshly signed over their presigned chunk URLs.
+    model_manifest_signing_private_key: str = field(
+        default_factory=lambda: _env("MODEL_MANIFEST_SIGNING_PRIVATE_KEY")
+    )
+    model_manifest_public_key: str = field(
+        default_factory=lambda: _env("MODEL_MANIFEST_PUBLIC_KEY")
     )
 
     # --- Cloudflare R2 object storage ---
@@ -109,7 +119,8 @@ class Settings:
         default_factory=lambda: _env("R2_SECRET_ACCESS_KEY")
     )
     r2_bucket_models: str = field(
-        default_factory=lambda: _env("R2_BUCKET_MODELS", "medora-models")
+        default_factory=lambda: _env("R2_BUCKET_MODELS")
+        or _env("R2_BUCKET", "medora-models")
     )
     r2_bucket_documents: str = field(
         default_factory=lambda: _env(
