@@ -566,6 +566,8 @@ def act_on_deletion(
 ) -> JSONResponse:
     try:
         actor = _require_admin(session, principal, settings)
+        if actor.role != "admin":
+            raise ApiError(403, "forbidden", "Admin role required.")
         replay = _idem_replay(session, actor, idempotency_key, request)
         if replay is not None:
             return replay
@@ -575,6 +577,9 @@ def act_on_deletion(
                 404, "deletion_not_found", "Deletion request not found."
             )
         action = body.action.value
+        # Completion runs inside the subject's RLS context with rowcount
+        # assertions (see services.deletion.act_on_deletion_request) and
+        # restores the admin context before the audit write below.
         row = act_on_deletion_request(
             session,
             row,

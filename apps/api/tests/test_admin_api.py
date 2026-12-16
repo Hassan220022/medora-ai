@@ -19,11 +19,15 @@ from sqlalchemy import select
 
 from app.domain.models import (
     AuditEvent,
+    ConsentGrant,
     DeletionRequest,
+    DocumentMetadata,
     Entitlement,
     Identity,
     Membership,
     Organization,
+    PatientRecord,
+    SyncChangeLog,
 )
 
 ADMIN = dev_headers("admin-a", ("admin",), mfa=True)
@@ -75,6 +79,52 @@ def _seed_deletion(client, identity_id, status="pending", scope="account"):
         session.add(row)
         session.commit()
     return row
+
+
+def _seed_subject_data(client, identity_id):
+    """Seed owner-scoped rows that admin-context RLS would hide."""
+    record = PatientRecord(
+        id=str(uuid.uuid4()),
+        owner_identity_id=identity_id,
+        patient_scope="self",
+        entity_type="observation",
+        payload={"marker": "synthetic-phi"},
+        version=1,
+        tombstone=False,
+    )
+    document = DocumentMetadata(
+        id=str(uuid.uuid4()),
+        owner_identity_id=identity_id,
+        patient_scope="self",
+        kind="lab_report",
+        mime_type="application/pdf",
+        byte_size=128,
+        sha256="a" * 64,
+        storage_key=str(uuid.uuid4()),
+        version=1,
+        tombstone=False,
+    )
+    grantee = _seed_identity(
+        client, f"grantee-{uuid.uuid4().hex[:8]}", role="clinician"
+    )
+    consent = ConsentGrant(
+        id=str(uuid.uuid4()),
+        grantor_identity_id=identity_id,
+        grantee_identity_id=grantee.id,
+        patient_scope="self",
+        scopes=["read_records"],
+    )
+    entitlement = Entitlement(
+        id=str(uuid.uuid4()),
+        identity_id=identity_id,
+        plan="patient_free",
+        seats=1,
+        status="active",
+    )
+    with client.session_factory() as session:
+        session.add_all([record, document, consent, entitlement])
+        session.commit()
+    return record, document, consent, entitlement
 
 
 # --------------------------------------------------------------------------- #
@@ -444,6 +494,9 @@ def test_audit_list_filters_and_pagination(client):
 # --------------------------------------------------------------------------- #
 def test_deletion_action_legal_hold_then_complete(client):
     identity = _seed_identity(client)
+    record, document, consent, entitlement = _seed_subject_data(
+        client, identity.id
+    )
     row = _seed_deletion(client, identity.id)
     listing = client.get("/admin/deletion-requests", headers=ADMIN).json()
     assert listing[0]["status"] == "pending"
@@ -492,10 +545,38 @@ def test_deletion_action_legal_hold_then_complete(client):
         subject = session.get(Identity, identity.id)
         assert subject.deleted_at is not None
         assert subject.email is None
+        record_now = session.get(PatientRecord, record.id)
+        assert record_now.tombstone is True
+        assert record_now.payload == {}
+        assert record_now.version == 2
+        document_now = session.get(DocumentMetadata, document.id)
+        assert document_now.tombstone is True
+        assert document_now.version == 2
+        consent_now = session.get(ConsentGrant, consent.id)
+        assert consent_now.revoked_at is not None
+        entitlement_now = session.get(Entitlement, entitlement.id)
+        assert entitlement_now.status == "cancelled"
+        sync_rows = list(
+            session.scalars(
+                select(SyncChangeLog).where(
+                    SyncChangeLog.entity_id == record.id
+                )
+            )
+        )
+        assert len(sync_rows) == 1
+        assert sync_rows[0].tombstone is True
+        assert sync_rows[0].payload is None
         events = list(
             session.scalars(
                 select(AuditEvent).where(
                     AuditEvent.action.like("deletion.%")
+                )
+            )
+        )
+        account_events = list(
+            session.scalars(
+                select(AuditEvent).where(
+                    AuditEvent.action == "account.deleted"
                 )
             )
         )
@@ -504,6 +585,8 @@ def test_deletion_action_legal_hold_then_complete(client):
         "deletion.start",
         "deletion.complete",
     }
+    assert len(account_events) == 1
+    assert account_events[0].actor_identity_id == identity.id
     # Terminal: no further actions (new idempotency key).
     response = client.post(
         f"/admin/deletion-requests/{row.id}/action",
@@ -511,6 +594,48 @@ def test_deletion_action_legal_hold_then_complete(client):
         json={"action": "start", "note": "reopen please"},
     )
     assert response.status_code == 409
+
+
+def test_deletion_connected_data_tombstones_records_and_consents(client):
+    identity = _seed_identity(client, "subject-connected")
+    record, document, consent, entitlement = _seed_subject_data(
+        client, identity.id
+    )
+    row = _seed_deletion(client, identity.id, scope="connected_data")
+    start = client.post(
+        f"/admin/deletion-requests/{row.id}/action",
+        headers=ADMIN,
+        json={"action": "start", "note": "Starting scoped deletion."},
+    )
+    assert start.status_code == 200, start.text
+    complete = client.post(
+        f"/admin/deletion-requests/{row.id}/action",
+        headers=ADMIN,
+        json={"action": "complete", "note": "Connected data deleted."},
+    )
+    assert complete.status_code == 200, complete.text
+    assert complete.json()["status"] == "completed"
+    with client.session_factory() as session:
+        subject = session.get(Identity, identity.id)
+        assert subject.deleted_at is None
+        record_now = session.get(PatientRecord, record.id)
+        assert record_now.tombstone is True
+        assert record_now.payload == {}
+        document_now = session.get(DocumentMetadata, document.id)
+        assert document_now.tombstone is True
+        consent_now = session.get(ConsentGrant, consent.id)
+        assert consent_now.revoked_at is not None
+        entitlement_now = session.get(Entitlement, entitlement.id)
+        assert entitlement_now.status == "active"
+        sync_rows = list(
+            session.scalars(
+                select(SyncChangeLog).where(
+                    SyncChangeLog.entity_id == record.id
+                )
+            )
+        )
+        assert len(sync_rows) == 1
+        assert sync_rows[0].tombstone is True
 
 
 def test_deletion_reject_path(client):
