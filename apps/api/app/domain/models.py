@@ -18,6 +18,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     DateTime,
     ForeignKey,
@@ -216,7 +217,7 @@ class ModelVersion(UuidPkMixin, TimestampMixin, Base):
     model_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
     revision: Mapped[str] = mapped_column(String(128), nullable=False)
     runtime_min_version: Mapped[str] = mapped_column(String(64), nullable=False)
-    download_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    download_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     # JSON list of {index, bytes, sha256, url}; url may be blank and filled
     # with a short-lived R2 presigned URL at manifest-read time.

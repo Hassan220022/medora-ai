@@ -573,11 +573,18 @@ def _database_dsn() -> str:
 
 def _execute_upsert(dsn: str, params: dict[str, Any]) -> str:
     import psycopg
+    from psycopg.types.json import Jsonb
+
+    adapted = dict(params)
+    if isinstance(adapted.get("chunks"), (list, dict)):
+        adapted["chunks"] = Jsonb(adapted["chunks"])
+    if isinstance(adapted.get("supported_features"), (list, dict)):
+        adapted["supported_features"] = Jsonb(adapted["supported_features"])
 
     with psycopg.connect(dsn) as conn:
         try:
             with conn.cursor() as cur:
-                cur.execute(UPSERT_SQL, params)
+                cur.execute(UPSERT_SQL, adapted)
                 row = cur.fetchone()
             conn.commit()
         except psycopg.Error as exc:
@@ -593,7 +600,7 @@ def _execute_upsert(dsn: str, params: dict[str, Any]) -> str:
                     "SELECT id::text FROM identities WHERE role = 'admin' "
                     "AND deleted_at IS NULL LIMIT 1), ''), false)"
                 )
-                cur.execute(UPSERT_SQL, params)
+                cur.execute(UPSERT_SQL, adapted)
                 row = cur.fetchone()
             conn.commit()
     if not row:
