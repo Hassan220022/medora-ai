@@ -1,0 +1,68 @@
+name: Publish MedGemma Model to R2
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_id:
+        description: "Manifest modelId"
+        required: true
+        default: "medgemma-2-e4b-it"
+      revision:
+        description: "Manifest revision"
+        required: true
+        default: "2026-12-16-litertlm"
+      source_url:
+        description: "Hugging Face resolve URL"
+        required: true
+        default: "https://huggingface.co/litert-community/medgemma-2-e4b-it-litert-lm/resolve/main/medgemma-2-e4b-it.litertlm"
+      verify_only:
+        description: "Only verify existing R2 chunks, manifest, and Neon row"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-model-r2-${{ inputs.model_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Stream HF -> Cloudflare R2 -> Neon
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install publisher dependencies
+        run: python -m pip install --no-cache-dir httpx cryptography "psycopg[binary]"
+
+      - name: Stream model from Hugging Face to Cloudflare R2 and publish Neon manifest
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          MODEL_DOWNLOAD_BASE_URL: ${{ secrets.MODEL_DOWNLOAD_BASE_URL }}
+          MODEL_MANIFEST_SIGNING_PRIVATE_KEY: ${{ secrets.MODEL_MANIFEST_SIGNING_PRIVATE_KEY }}
+          MODEL_MANIFEST_PUBLIC_KEY: ${{ secrets.MODEL_MANIFEST_PUBLIC_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          args=(
+            --model-id "${{ inputs.model_id }}"
+            --revision "${{ inputs.revision }}"
+            --source-url "${{ inputs.source_url }}"
+          )
+          if [ "${{ inputs.verify_only }}" = "true" ]; then
+            args+=(--verify-only)
+          fi
+          python model-registry/scripts/publish-medgemma-r2.py "${args[@]}"
