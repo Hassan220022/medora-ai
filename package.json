@@ -1,1 +1,23 @@
-{"devDependencies":{"prettier":"^3.6.2","typescript":"~5.9.2"},"engines":{"node":">=22.13.0"},"name":"medora-ai","packageManager":"pnpm@10.34.10","private":true,"scripts":{"admin:dev":"pnpm --filter @medora/admin dev","api:dev":"cd apps/api && uv run uvicorn app.main:app --reload --port 8000","api:test":"cd apps/api && uv run pytest -q","build":"pnpm -r --if-present run build","lint":"pnpm -r --if-present run lint","mobile:start":"pnpm --filter @medora/mobile start","test":"pnpm -r --if-present run test","typecheck":"pnpm -r --if-present run typecheck"},"version":"0.1.0"}
+{
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "~6.0.3"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "name": "medora-ai",
+  "packageManager": "pnpm@10.34.10",
+  "private": true,
+  "scripts": {
+    "admin:dev": "pnpm --filter @medora/admin dev",
+    "api:dev": "cd apps/api && uv run uvicorn app.main:app --reload --port 8000",
+    "api:test": "cd apps/api && uv run pytest -q",
+    "build": "pnpm -r --if-present run build",
+    "lint": "pnpm -r --if-present run lint",
+    "mobile:start": "pnpm --filter @medora/mobile start",
+    "test": "pnpm -r --if-present run test",
+    "typecheck": "pnpm -r --if-present run typecheck"
+  },
+  "version": "0.1.0"
+}
