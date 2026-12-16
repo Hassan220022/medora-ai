@@ -62,7 +62,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: "portrait",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
-  backgroundColor: "#FAFAF7",
+  backgroundColor: "#F2F6FB",
   runtimeVersion: { policy: "appVersion" },
   // OTA updates stay off until signed, gated update infrastructure exists
   // (PRD §8: no bypass of store review or clinical validation).
@@ -104,7 +104,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "android.permission.SEND_SMS",
       "android.permission.SYSTEM_ALERT_WINDOW",
     ],
-    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#0E6B5C" },
+    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#0071E3" },
   },
   web: {
     favicon: "./assets/favicon.png",

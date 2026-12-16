@@ -25,7 +25,9 @@
   },
   "exclude": [
     "node_modules",
-    "modules"
+    "modules",
+    "ios",
+    "android"
   ],
   "extends": "expo/tsconfig.base",
   "include": [

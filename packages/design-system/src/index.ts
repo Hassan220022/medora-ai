@@ -30,21 +30,54 @@ export const textStyles = {
 } as const;
 
 export const fontFamily = "Manrope"; // one typeface; system fallback until font loads
+/** Loaded Manrope faces (app/_layout). One typeface family, two weights + regular. */
+export const fontFace = {
+  regular: "Manrope_400Regular",
+  medium: "Manrope_500Medium",
+  semibold: "Manrope_600SemiBold",
+} as const;
+/** Readable column width for mobile layouts rendered on tablet/desktop web. */
+export const contentMaxWidth = 720;
 
 export interface Theme {
   background: string; surface: string; surfaceMuted: string; text: string;
   textMuted: string; border: string; accent: string; onAccent: string;
   success: string; warning: string; danger: string; focus: string;
+  /** Additive semantic tokens (backward compatible: all prior keys remain). */
+  surfaceElevated: string; borderStrong: string;
+  accentSoft: string; successSoft: string; warningSoft: string; dangerSoft: string;
+  /** Neutral elevation shadow color (same in light and dark; never a surface). */
+  shadow: string;
+  /**
+   * Liquid Glass material tokens (Apple iOS 26 health/clinical system).
+   * Used by the frosted fallback where the native GlassView is unavailable and
+   * as the tint/rim for glass surfaces on iOS. Additive: no prior key changed.
+   */
+  glassTint: string; glassSurface: string; glassBorder: string;
 }
+
 export const lightTheme: Theme = {
-  background: "#FAFAF7", surface: "#FFFFFF", surfaceMuted: "#F1F0EA", text: "#161713",
-  textMuted: "#5C5E57", border: "#E3E1D8", accent: "#0E6B5C", onAccent: "#FFFFFF",
-  success: "#168A4C", warning: "#9A6B00", danger: "#B3261E", focus: "#0E6B5C",
+  background: "#F2F6FB", surface: "#FFFFFF", surfaceMuted: "#E7EFF8", text: "#0B1526",
+  textMuted: "#53647E", border: "#D8E2F0", accent: "#0071E3", onAccent: "#FFFFFF",
+  success: "#0D9F61", warning: "#D97706", danger: "#E11D48", focus: "#0071E3",
+  surfaceElevated: "#FFFFFF", borderStrong: "#B8C8DF",
+  accentSoft: "#E5F1FF", successSoft: "#E3F8EE", warningSoft: "#FEF3DC", dangerSoft: "#FFE4EA",
+  shadow: "#0B1526",
+  glassTint: "rgba(255, 255, 255, 0.72)",
+  glassSurface: "rgba(255, 255, 255, 0.82)",
+  glassBorder: "rgba(255, 255, 255, 0.9)",
 };
+
 export const darkTheme: Theme = {
-  background: "#000000", surface: "#181818", surfaceMuted: "#1F1F1F", text: "#F4F4F0",
-  textMuted: "#A8AAA2", border: "#313131", accent: "#3EC6AE", onAccent: "#06231D",
-  success: "#4CC38A", warning: "#E5B84B", danger: "#F28B82", focus: "#3EC6AE",
+  background: "#050914", surface: "#0E1626", surfaceMuted: "#1A2742", text: "#F4F7FC",
+  textMuted: "#8FA3C2", border: "#22314D", accent: "#3B9EFF", onAccent: "#041226",
+  success: "#34D399", warning: "#FBBF24", danger: "#FB7185", focus: "#3B9EFF",
+  surfaceElevated: "#141F35", borderStrong: "#33486E",
+  accentSoft: "#0E264D", successSoft: "#0A2C22", warningSoft: "#2D2109", dangerSoft: "#35121D",
+  shadow: "#000000",
+  glassTint: "rgba(20, 31, 53, 0.62)",
+  glassSurface: "rgba(18, 28, 48, 0.76)",
+  glassBorder: "rgba(255, 255, 255, 0.14)",
 };
 
 export const motion = {

@@ -4,8 +4,12 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { flagObservation } from "@medora/contracts";
-import { spacing, textStyles } from "@medora/design-system";
-import { Badge, Button, Card, EmptyState, Screen, SectionTitle, TextField, ToggleRow } from "../../src/ui/components";
+import { fontFace, spacing, textStyles } from "@medora/design-system";
+import {
+  plural,
+  Badge, Banner, Button, Card, EmptyState, ProgressBar, Screen, SectionHeader,
+  SummaryBanner, TextField, ToggleRow,
+} from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import {
   aiService, clearCandidates, documentPipeline, newId, repo, runAi,
@@ -121,62 +125,138 @@ export default function ExtractionReview() {
   };
 
   if (!documentId) {
-    return <Screen title={t("review.title", "Confirm extracted values")}>
-      <EmptyState title={t("review.missing", "No document selected")}
-        body={t("review.missingBody", "Scan or import a report first; extracted values appear here for confirmation.")}
-        actionLabel={t("home.scan", "Scan a report")} onAction={() => router.push("/(patient)/scanner" as any)} />
-    </Screen>;
+    return (
+      <Screen title={t("review.title", "Confirm extracted values")}>
+        <EmptyState
+          icon="clipboard"
+          title={t("review.missing", "No document selected")}
+          body={t("review.missingBody", "Scan or import a report first; extracted values appear here for confirmation.")}
+          actionLabel={t("home.scan", "Scan a report")}
+          onAction={() => router.push("/(patient)/scanner" as any)}
+        />
+      </Screen>
+    );
   }
 
+  const footerHint = active.length === 0
+    ? t("review.footerEmpty", "Add at least one value before saving.")
+    : invalid
+      ? t("review.footerInvalid", "Complete every test name, value and unit.")
+      : !allDecided
+        ? t("review.footerPending", "Confirm each remaining value to enable saving.")
+        : t("review.footerReady", "All values confirmed. Save to record your provenance.");
+
+  const footer = !saved ? (
+    <View style={{ gap: spacing[75] }}>
+      <Text style={{ ...textStyles.caption5, color: allDecided && !invalid ? theme.success : theme.textMuted, fontFamily: fontFace.regular }}>
+        {`${confirmedCount}/${active.length} ${t("review.confirmedCount", "confirmed")} · ${footerHint}`}
+      </Text>
+      <Button
+        label={t("review.save", "Save confirmed values")}
+        icon="check-circle"
+        loading={busy}
+        disabled={!allDecided || invalid}
+        onPress={save}
+      />
+    </View>
+  ) : undefined;
+
   return (
-    <Screen title={t("review.title", "Confirm extracted values")}
-      subtitle={t("review.subtitle", "Mandatory: check every value against the original report. Nothing is explained until you confirm each value yourself.")}>
-      <Badge label={`${confirmedCount}/${active.length} ${t("review.confirmedCount", "confirmed")}`}
-        tone={allDecided ? "success" : "warning"} />
+    <Screen
+      title={t("review.title", "Confirm extracted values")}
+      subtitle={t("review.subtitle", "Mandatory: check every value against the original report. Nothing is explained until you confirm each value yourself.")}
+      footer={footer}
+    >
+      <Banner
+        tone="warning"
+        icon="shield"
+        title={t("review.gateTitle", "Confirm every value before explanation")}
+        body={t("review.gateBody", "OCR can misread numbers. Check each value against the original report, correct it if needed, then confirm it. Values are flagged only by the deterministic range printed on the report. Medora never diagnoses. Editing a value un-confirms it.")}
+      />
+
       {docQuery.data?.title ? (
-        <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
-          {docQuery.data.title}
-        </Text>
+        <SummaryBanner
+          eyebrow={t("review.sourceDocument", "Source document")}
+          title={docQuery.data.title}
+          icon="document"
+          tone="accent"
+          meta={[`${confirmedCount}/${active.length} ${t("review.confirmedCount", "confirmed")}`]}
+        />
+      ) : null}
+
+      {active.length > 0 ? (
+        <ProgressBar
+          value={active.length ? confirmedCount / active.length : 0}
+          label={t("review.progressLabel", "Values confirmed")}
+        />
       ) : null}
 
       {rows === null ? <LoadingRows rows={3} />
         : active.length === 0 ? (
-          <EmptyState title={t("review.emptyTitle", "No values to confirm")}
-            body={t("review.emptyBody", "No lab values were extracted from this document. Add values manually below exactly as printed, or re-scan with the reference ranges visible.")} />
+          <EmptyState
+            icon="clipboard"
+            title={t("review.emptyTitle", "No values to confirm")}
+            body={t("review.emptyBody", "No lab values were extracted from this document. Add values manually below exactly as printed, or re-scan with the reference ranges visible.")}
+          />
         ) : active.map((row) => {
           const flag = flagObservation(row);
           return (
-            <Card key={row.tempId}>
+            <Card
+              key={row.tempId}
+              style={{ borderColor: row.confirmed ? theme.success : theme.border }}
+            >
               <View style={{ flexDirection: "row", gap: spacing[75], flexWrap: "wrap", alignItems: "center" }}>
-                <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: "Manrope_600SemiBold", flex: 1 }}>{row.name}</Text>
+                <Text style={{ ...textStyles.title2, color: theme.text, fontFamily: fontFace.semibold, flex: 1 }}>
+                  {row.name}
+                </Text>
                 <Badge label={flagLabel(flag)} tone={flagTone(flag)} />
                 {row.confidence !== undefined ? <Badge label={`OCR ${Math.round(row.confidence * 100)}%`} tone="neutral" /> : null}
               </View>
-              <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: "Manrope_400Regular" }}>
+              <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
                 {referenceRangeText(row.referenceLow, row.referenceHigh, row.unit)}
-                {row.sourceText ? ` · ${t("review.source", "Source")}: “${row.sourceText}” (${t("review.page", "page")} ${row.page + 1})` : ""}
+                {row.sourceText ? ` · ${t("review.source", "Source")}: "${row.sourceText}" (${t("review.page", "page")} ${row.page + 1})` : ""}
               </Text>
               <View style={{ flexDirection: "row", gap: spacing[100] }}>
                 <View style={{ flex: 1 }}>
-                  <TextField label={t("review.value", "Value")} value={String(row.value)}
+                  <TextField
+                    label={t("review.value", "Value")}
+                    value={String(row.value)}
                     onChangeText={(v) => patch(row.tempId, { value: Number(v), confirmed: false })}
-                    keyboardType="decimal-pad" autoCapitalize="none" />
+                    keyboardType="decimal-pad"
+                    autoCapitalize="none"
+                  />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <TextField label={t("review.unit", "Unit")} value={row.unit}
-                    onChangeText={(v) => patch(row.tempId, { unit: v, confirmed: false })} autoCapitalize="none" />
+                  <TextField
+                    label={t("review.unit", "Unit")}
+                    value={row.unit}
+                    onChangeText={(v) => patch(row.tempId, { unit: v, confirmed: false })}
+                    autoCapitalize="none"
+                  />
                 </View>
               </View>
-              <ToggleRow title={t("review.confirmOne", "This value matches the original report")}
+              <ToggleRow
+                title={t("review.confirmOne", "This value matches the original report")}
                 subtitle={t("review.confirmOneSub", "Required for every value. Editing a value un-confirms it.")}
-                value={row.confirmed} onValueChange={(v) => patch(row.tempId, { confirmed: v })} />
-              <Button label={t("review.reject", "Reject this value")} variant="ghost"
-                onPress={() => patch(row.tempId, { rejected: true, confirmed: false })} />
+                value={row.confirmed}
+                onValueChange={(v) => patch(row.tempId, { confirmed: v })}
+                icon={row.confirmed ? "check-circle" : "clipboard"}
+              />
+              <Button
+                label={t("review.reject", "Reject this value")}
+                variant="ghost"
+                icon="trash"
+                size="sm"
+                onPress={() => patch(row.tempId, { rejected: true, confirmed: false })}
+              />
             </Card>
           );
         })}
 
-      <SectionTitle title={t("review.addTitle", "Add a value manually")} />
+      <SectionHeader
+        title={t("review.addTitle", "Add a value manually")}
+        subtitle={t("review.addSub", "Enter values exactly as printed on the report.")}
+      />
       <Card>
         <TextField label={t("review.name", "Test name")} value={newName} onChangeText={setNewName} autoCapitalize="words" />
         <View style={{ flexDirection: "row", gap: spacing[100] }}>
@@ -187,24 +267,26 @@ export default function ExtractionReview() {
             <TextField label={t("review.unit", "Unit")} value={newUnit} onChangeText={setNewUnit} autoCapitalize="none" placeholder="mg/dL" />
           </View>
         </View>
-        <Button label={t("review.add", "Add value")} variant="secondary" onPress={addManual} />
+        <Button label={t("review.add", "Add value")} variant="secondary" icon="plus" onPress={addManual} />
       </Card>
 
-      {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, color: theme.danger, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
-      {!saved ? (
-        <Button label={t("review.save", "Save confirmed values")} loading={busy}
-          disabled={!allDecided || invalid} onPress={save} />
-      ) : (
-        <Card>
-          <Badge label={t("review.saved", "Values confirmed and saved")} tone="success" />
-          <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: "Manrope_400Regular" }}>
-            {saved.length} {t("review.savedBody", "value(s) saved with your confirmation as provenance.")}
+      {error ? <Banner tone="danger" icon="alert-circle" body={error} /> : null}
+
+      {saved ? (
+        <Card variant="accent">
+          <Badge label={t("review.saved", "Values confirmed and saved")} tone="success" icon="check-circle" />
+          <Text style={{ ...textStyles.body6, color: theme.text, fontFamily: fontFace.regular }}>
+            {plural(saved.length, t("review.savedBodyOne", "value saved with your confirmation as provenance."), t("review.savedBody", "values saved with your confirmation as provenance."))}
           </Text>
-          <Button label={t("review.explain", "Explain in plain language")} loading={explaining} onPress={explain} />
-          <Button label={t("preview.labResults", "Lab results and trends")} variant="secondary"
-            onPress={() => router.push("/(patient)/lab-results" as any)} />
+          <Button label={t("review.explain", "Explain in plain language")} icon="sparkle" loading={explaining} onPress={explain} />
+          <Button
+            label={t("preview.labResults", "Lab results and trends")}
+            variant="secondary"
+            icon="lab"
+            onPress={() => router.push("/(patient)/lab-results" as any)}
+          />
         </Card>
-      )}
+      ) : null}
       {saved ? <EngineBanner compact /> : null}
       <AiResultView result={result} />
     </Screen>

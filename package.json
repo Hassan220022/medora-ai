@@ -12,6 +12,8 @@
   "scripts": {
     "admin:dev": "pnpm --filter @medora/admin dev",
     "api:dev": "cd apps/api && uv run uvicorn app.main:app --reload --port 8000",
+    "dev:api:infisical": "infisical run --env=prod -- bash -c 'cd apps/api && .venv/bin/uvicorn app.main:app --reload'",
+    "dev:mobile:infisical": "infisical run --env=prod -- pnpm --filter @medora/mobile start",
     "api:test": "cd apps/api && uv run pytest -q",
     "build": "pnpm -r --if-present run build",
     "lint": "pnpm -r --if-present run lint",
@@ -19,5 +21,9 @@
     "test": "pnpm -r --if-present run test",
     "typecheck": "pnpm -r --if-present run typecheck"
   },
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

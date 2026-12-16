@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Redirect } from "expo-router";
-import { View } from "react-native";
-import { spacing } from "@medora/design-system";
+import { Image, Text, View } from "react-native";
+import { contentMaxWidth, fontFace, radius, spacing, textStyles } from "@medora/design-system";
 import { Skeleton } from "../src/ui/components";
+import { useTheme } from "../src/theme/ThemeProvider";
 import { useApp } from "../src/features/hooks";
 
 export default function Index() {
   const app = useApp();
+  const { theme } = useTheme();
   const [hydrationTimedOut, setHydrationTimedOut] = useState(false);
   useEffect(() => {
     if (app.hydrated) return;
@@ -17,8 +19,36 @@ export default function Index() {
   const hydrated = app.hydrated || hydrationTimedOut;
   if (!hydrated) {
     return (
-      <View style={{ flex: 1, padding: spacing[300], gap: spacing[200], justifyContent: "center" }} accessibilityLabel="Loading Medora">
-        <Skeleton height={36} width="60%" /><Skeleton height={20} /><Skeleton height={20} width="80%" />
+      <View
+        accessibilityLabel="Loading Medora"
+        style={{
+          flex: 1,
+          backgroundColor: theme.background,
+          justifyContent: "center",
+          alignItems: "center",
+          padding: spacing[300],
+        }}
+      >
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: spacing[200] }}>
+          <Image
+            source={require("../assets/logo.png")}
+            accessibilityIgnoresInvertColors
+            style={{ flexShrink: 0, width: 64, height: 64, borderRadius: 20 }}
+          />
+          <View style={{ gap: spacing[25] }}>
+            <Text style={{ ...textStyles.heading6, color: theme.text, fontFamily: fontFace.semibold }}>Medora</Text>
+            <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
+              Local-first medical AI
+            </Text>
+          </View>
+          <Text style={{ ...textStyles.body6, color: theme.textMuted, fontFamily: fontFace.regular }}>
+            Opening your encrypted local vault.
+          </Text>
+          <Skeleton height={18} width="70%" label="Loading your session" />
+          <Skeleton height={14} width="90%" />
+          <Skeleton height={14} width="55%" />
+          <Skeleton height={48} radius={radius.md} />
+        </View>
       </View>
     );
   }

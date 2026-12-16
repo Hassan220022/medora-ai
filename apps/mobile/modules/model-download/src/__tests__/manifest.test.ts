@@ -263,9 +263,14 @@ describe("verifyManifest", () => {
   });
 });
 
-describe("release key placeholder", () => {
-  it("is marked REPLACE_BEFORE_RELEASE and detected as placeholder", () => {
-    expect(isPlaceholderReleaseKey(EMBEDDED_RELEASE_PUBLIC_KEY_BASE64)).toBe(true);
+describe("release key", () => {
+  it("embeds a 32-byte release key that is not a placeholder", () => {
+    expect(isPlaceholderReleaseKey(EMBEDDED_RELEASE_PUBLIC_KEY_BASE64)).toBe(false);
+    expect(Buffer.from(EMBEDDED_RELEASE_PUBLIC_KEY_BASE64, "base64").length).toBe(32);
     expect(isPlaceholderReleaseKey(Buffer.alloc(32).toString("base64"))).toBe(false);
+  });
+
+  it("still rejects any REPLACE_BEFORE_RELEASE value (fail-closed guard)", () => {
+    expect(isPlaceholderReleaseKey("REPLACE_BEFORE_RELEASE:test")).toBe(true);
   });
 });

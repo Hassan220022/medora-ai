@@ -32,6 +32,7 @@ import {
   getActiveVaultId,
   getVaultServiceStatus,
   isNativeVaultAvailable,
+  sqliteDatabaseFileNameForVault,
   type VaultId,
   type VaultServiceStatus,
 } from "../security/nativeVault";
@@ -95,7 +96,16 @@ const SCHEMA_VERSION = 2;
 
 /** Per-vault database file: separate vaults never share a DB or key. */
 export function databaseNameForVault(vaultId: string): string {
-  return `medora-${vaultId.replace(/[^A-Za-z0-9_-]/g, "_")}.db`;
+  return sqliteDatabaseFileNameForVault(vaultId);
+}
+
+/** Normalise an open failure into a typed error code (never PHI). */
+function errorCodeFor(error: unknown): string {
+  const code = (error as { code?: unknown })?.code;
+  if (typeof code === "string" && code.length > 0) return code;
+  const message = String((error as { message?: unknown })?.message ?? "");
+  if (/not a database|cipher/i.test(message)) return "authentication_failed";
+  return "unknown";
 }
 
 let dbPromise: Promise<SQLiteDatabase | null> | null = null;
@@ -180,8 +190,7 @@ export async function getDatabase(): Promise<SQLiteDatabase | null> {
         return db;
       })
       .catch((error: unknown) => {
-        const code = (error as { code?: unknown })?.code;
-        lastDatabaseErrorCode = typeof code === "string" ? code : "unknown";
+        lastDatabaseErrorCode = errorCodeFor(error);
         sqlCipherActive = false;
         return null;
       });
@@ -283,12 +292,15 @@ export async function getSessionPointerDatabase(): Promise<SQLiteDatabase | null
   if (pointerDb) return pointerDb;
   if (!pointerDbPromise) {
     const previousFts = fts5Active;
-    pointerDbPromise = openDatabaseForVault(POINTER_VAULT_ID, () => {})
+    pointerDbPromise = openDatabaseForVault(POINTER_VAULT_ID, (code) => {
+      if (!dbInstance) lastDatabaseErrorCode = code;
+    })
       .then((db) => {
         fts5Active = previousFts;
         return db;
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (!dbInstance) lastDatabaseErrorCode = errorCodeFor(error);
         fts5Active = previousFts;
         return null;
       })

@@ -33,7 +33,7 @@ export const MIN_RECOMMENDED_CHUNK_BYTES = 128 * 1024 * 1024;
  * download starts. See README "Release key" for the rotation procedure.
  */
 export const EMBEDDED_RELEASE_PUBLIC_KEY_BASE64 =
-  "REPLACE_BEFORE_RELEASE:embed-ed25519-release-public-key-in-native-verifiers";
+  "bJZ5aZkIrdNxfah9Ev06jLRWAa+HQFOBDEABbsxxtm0=";
 
 export function isPlaceholderReleaseKey(key: string): boolean {
   return key.startsWith("REPLACE_BEFORE_RELEASE");

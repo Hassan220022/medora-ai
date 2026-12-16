@@ -85,6 +85,17 @@ export interface VaultServiceStatus {
   message: string;
 }
 
+/** Thrown when the native vault IS present but the encrypted database cannot be opened (gate denied, biometrics not enrolled, SQLCipher unavailable). Distinct from the NON-PRODUCTION fallback.
+ */
+export class VaultUnavailableError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = "VaultUnavailableError";
+    this.code = code;
+  }
+}
+
 /** Thrown when real (non-synthetic) data is offered to the fallback. */
 export class NonProductionFallbackError extends Error {
   readonly code = "non_production_fallback" as const;
@@ -148,6 +159,82 @@ export function vaultIdForRole(
 
 function resolveVaultId(vaultId?: string): VaultId {
   return vaultId === undefined ? activeVaultId : assertVaultId(vaultId);
+}
+
+/* ------------------------------------------------------------------ */
+/* Optional native probes (biometric enrollment, sqlite file presence) */
+/* ------------------------------------------------------------------ */
+
+declare const require: (id: string) => unknown;
+
+function optionalRequire<T>(load: () => unknown): T | null {
+  // Metro requires static literal require() calls; callers pass a thunk
+  // containing one, e.g. optionalRequire(() => require("expo-sqlite")).
+  try {
+    if (typeof require !== "function") return null;
+    return load() as T;
+  } catch {
+    return null;
+  }
+}
+
+interface LocalAuthenticationModule {
+  hasHardwareAsync(): Promise<boolean>;
+  isEnrolledAsync(): Promise<boolean>;
+}
+
+interface FileSystemModule {
+  documentDirectory: string | null;
+  getInfoAsync(uri: string): Promise<{ exists: boolean }>;
+}
+
+/**
+ * True only when the device reports biometric hardware AND enrolled
+ * biometrics. Simulators/devices without Face ID/Touch ID enrollment
+ * return false, so the vault must be created without a biometric gate
+ * (keys still live only in the native platform key store and SQLite is
+ * still SQLCipher).
+ */
+export async function isBiometricEnrolled(): Promise<boolean> {
+  const auth = optionalRequire<LocalAuthenticationModule>(() =>
+    require("expo-local-authentication"),
+  );
+  if (!auth) return false;
+  try {
+    return (await auth.hasHardwareAsync()) && (await auth.isEnrolledAsync());
+  } catch {
+    return false;
+  }
+}
+
+/** Per-vault database file name (shared with db/database.ts). */
+export function sqliteDatabaseFileNameForVault(vaultId: string): string {
+  return `medora-${vaultId.replace(/[^A-Za-z0-9_-]/g, "_")}.db`;
+}
+
+/**
+ * True when a SQLCipher database file already exists on disk for this
+ * vault. Conservative: returns true when the filesystem API is absent, so
+ * a possible real vault is never destroyed by the recovery path.
+ */
+export async function isVaultDatabaseFilePresent(vaultId: string): Promise<boolean> {
+  const fs =
+    optionalRequire<FileSystemModule>(() => require("expo-file-system/legacy")) ??
+    optionalRequire<FileSystemModule>(() => require("expo-file-system"));
+  if (!fs || !fs.documentDirectory) return true;
+  const base = fs.documentDirectory.endsWith("/")
+    ? fs.documentDirectory
+    : `${fs.documentDirectory}/`;
+  const name = sqliteDatabaseFileNameForVault(vaultId);
+  for (const suffix of ["", "-wal", "-shm"]) {
+    try {
+      const info = await fs.getInfoAsync(`${base}SQLite/${name}${suffix}`);
+      if (info?.exists) return true;
+    } catch {
+      /* treat probe failure as absent for this file */
+    }
+  }
+  return false;
 }
 
 /* ------------------------------------------------------------------ */
@@ -248,9 +335,18 @@ export async function ensureNativeVault(
   options: EnsureVaultOptions = {},
 ): Promise<KeyState | null> {
   if (!isNativeVaultAvailable()) return null;
-  return nativeBridge.ensureVault(resolveVaultId(vaultId), {
-    requireBiometric: options.requireBiometric ?? activeRequireBiometric,
-  });
+  const id = resolveVaultId(vaultId);
+  // Explicit boolean wins; otherwise only require biometrics when this
+  // device actually has biometrics enrolled. A vault created with
+  // requireBiometric: true on a device without enrollment can never be
+  // unlocked. requireBiometric: false still keeps the random key inside the
+  // native platform key store (never JS/SecureStore) and SQLite still runs
+  // SQLCipher (proven via PRAGMA cipher_version in db/database.ts).
+  const requireBiometric =
+    typeof options.requireBiometric === "boolean"
+      ? options.requireBiometric
+      : activeRequireBiometric && (await isBiometricEnrolled());
+  return nativeBridge.ensureVault(id, { requireBiometric });
 }
 
 export async function getNativeKeyState(vaultId?: string): Promise<KeyState | null> {
@@ -368,10 +464,44 @@ export async function acquireDatabaseKeyForSqlCipher(
 ): Promise<string | null> {
   if (!isNativeVaultAvailable()) return null;
   const id = resolveVaultId(vaultId);
-  await ensureNativeVault(id);
-  const gate = await nativeBridge.unlockVault(id, reason);
-  if (!isGateSuccess(gate)) {
-    throw gateFailureError(gate);
+  const existingState = await nativeBridge.getKeyState(id);
+  if (existingState.status === "absent") {
+    await ensureNativeVault(id);
+  }
+  let gate: BiometricGateResult | null = null;
+  let unlockError: unknown = null;
+  try {
+    gate = await nativeBridge.unlockVault(id, reason);
+  } catch (err) {
+    unlockError = err;
+  }
+  const unlockCode = (unlockError as { code?: unknown } | null)?.code;
+  const recoverableEmptyKey =
+    (gate !== null &&
+      (gate.status === "not_enrolled" ||
+        gate.status === "unavailable" ||
+        gate.status === "enrollment_changed")) ||
+    unlockCode === "key_invalidated" ||
+    unlockCode === "key_not_found" ||
+    unlockCode === "enrollment_changed";
+  if (
+    recoverableEmptyKey &&
+    existingState.status !== "absent" &&
+    !(await isVaultDatabaseFilePresent(id))
+  ) {
+    // An empty vault (no DB file ever created on disk) has a stale/unusable
+    // key (e.g. simulator rebuild or biometrics never enrolled). Recreate it
+    // cleanly without losing any data; if a DB file DOES exist we never touch it.
+    await nativeBridge.destroyVault(id);
+    await ensureNativeVault(id);
+    unlockError = null;
+    gate = await nativeBridge.unlockVault(id, reason);
+  }
+  if (unlockError) throw unlockError;
+  if (!gate || !isGateSuccess(gate)) {
+    throw gate
+      ? gateFailureError(gate)
+      : new SecureVaultError("unknown", "Vault unlock did not return a gate result.");
   }
   const key = await nativeBridge.revealDatabaseKeyForSqlCipher(id, reason);
   if (!/^[a-f0-9]{64}$/i.test(key)) {

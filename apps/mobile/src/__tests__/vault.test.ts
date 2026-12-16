@@ -31,11 +31,18 @@ function loadHarness(options: {
   nativePresent: boolean;
   gateStatus?: string;
   cipherVersion?: string;
+  biometricHardware?: boolean;
+  biometricEnrolled?: boolean;
+  keyStateStatus?: string;
+  keyStateAuthRequired?: boolean;
+  keyStateWrapping?: string;
 }): Harness {
   jest.resetModules();
   const calls: string[] = [];
   const files = new Map<string, string>();
   const gateStatus = options.gateStatus ?? "authenticated";
+  const hardware = options.biometricHardware ?? true;
+  const enrolled = options.biometricEnrolled ?? true;
 
   const native = {
     isAvailable: jest.fn(() => true),
@@ -55,10 +62,10 @@ function loadHarness(options: {
     }),
     getKeyState: jest.fn(async (vaultId: string) => ({
       vaultId,
-      status: "locked",
-      authRequired: true,
+      status: options.keyStateStatus ?? "locked",
+      authRequired: options.keyStateAuthRequired ?? true,
       enrollmentBound: true,
-      wrapping: "secure_enclave",
+      wrapping: options.keyStateWrapping ?? "secure_enclave",
     })),
     unlockVault: jest.fn(async () => {
       calls.push("unlockVault");
@@ -181,8 +188,8 @@ function loadHarness(options: {
   jest.doMock("expo-secure-store", () => secureStore);
   jest.doMock("expo-sqlite", () => sqlite);
   jest.doMock("expo-local-authentication", () => ({
-    hasHardwareAsync: jest.fn(async () => true),
-    isEnrolledAsync: jest.fn(async () => true),
+    hasHardwareAsync: jest.fn(async () => hardware),
+    isEnrolledAsync: jest.fn(async () => enrolled),
     authenticateAsync: jest.fn(async () => ({ success: true })),
   }));
   jest.doMock("expo-crypto", () => ({
@@ -262,7 +269,7 @@ describe("native vault present", () => {
         locale: "en",
         createdAt: "2026-01-01T00:00:00.000Z",
       }),
-    ).rejects.toThrow(/NON-PRODUCTION fallback/);
+    ).rejects.toThrow(/SQLCipher/);
   });
 
   it("imports and reads files through native object requests with no raw key", async () => {
@@ -361,8 +368,120 @@ describe("biometric gate denied", () => {
         ownerProfileId: "profile-real",
         displayName: "Real Person",
       }),
-    ).rejects.toThrow(/NON-PRODUCTION fallback/);
+    ).rejects.toThrow(/vault unlock was cancelled/);
     expect(h.database.memoryStore.patientScopes.size).toBe(0);
+  });
+});
+
+describe("biometric enrollment detection", () => {
+  it("creates the vault without a biometric gate when biometrics are not enrolled, SQLCipher still opens", async () => {
+    const h = loadHarness({
+      nativePresent: true,
+      biometricEnrolled: false,
+      keyStateStatus: "absent",
+    });
+    expect(await h.nativeVault.isBiometricEnrolled()).toBe(false);
+
+    const db = await h.database.getDatabase();
+    expect(db).not.toBeNull();
+    expect(h.native.ensureVault).toHaveBeenCalledWith("guest", false);
+    expect(h.database.isSqlCipherAvailable()).toBe(true);
+    expect(h.database.getDatabaseStatus().canStoreRealRecords).toBe(true);
+    // SQLCipher key came from native reveal; still never in SecureStore.
+    expect(h.native.revealDatabaseKeyForSqlCipher).toHaveBeenCalledWith(
+      "guest",
+      expect.any(String),
+    );
+    expect(h.secureStore.setItemAsync).not.toHaveBeenCalled();
+    expect(h.secureStore.getItemAsync).not.toHaveBeenCalled();
+  });
+
+  it("creates the vault with a biometric gate when biometrics are enrolled", async () => {
+    const h = loadHarness({
+      nativePresent: true,
+      biometricEnrolled: true,
+      keyStateStatus: "absent",
+    });
+    expect(await h.nativeVault.isBiometricEnrolled()).toBe(true);
+
+    const db = await h.database.getDatabase();
+    expect(db).not.toBeNull();
+    expect(h.native.ensureVault).toHaveBeenCalledWith("guest", true);
+    expect(h.database.getDatabaseStatus().canStoreRealRecords).toBe(true);
+  });
+
+  it("treats hardware without enrollment as not enrolled", async () => {
+    const h = loadHarness({
+      nativePresent: true,
+      biometricHardware: true,
+      biometricEnrolled: false,
+      keyStateStatus: "absent",
+    });
+    expect(await h.nativeVault.isBiometricEnrolled()).toBe(false);
+    await h.database.getDatabase();
+    expect(h.native.ensureVault).toHaveBeenCalledWith("guest", false);
+  });
+
+  it("recovers an empty legacy biometric vault when no database file exists", async () => {
+    const h = loadHarness({
+      nativePresent: true,
+      biometricEnrolled: false,
+      keyStateStatus: "locked",
+      keyStateAuthRequired: true,
+      keyStateWrapping: "keychain",
+    });
+    // Simulate the legacy vault: unlock reports not_enrolled until it is
+    // recreated without requireBiometric.
+    let requiresBiometric = true;
+    h.native.ensureVault.mockImplementation(
+      async (vaultId: string, requireBiometric: boolean) => {
+        h.calls.push("ensureVault");
+        requiresBiometric = requireBiometric;
+        return {
+          vaultId,
+          status: "locked",
+          authRequired: requireBiometric,
+          enrollmentBound: true,
+          wrapping: "keychain",
+        };
+      },
+    );
+    h.native.unlockVault.mockImplementation(async () => {
+      h.calls.push("unlockVault");
+      return requiresBiometric
+        ? { status: "not_enrolled", method: "none" }
+        : { status: "no_auth_required", method: "none" };
+    });
+
+    const db = await h.database.getDatabase();
+    expect(db).not.toBeNull();
+    expect(h.native.destroyVault).toHaveBeenCalledWith("guest");
+    expect(h.native.ensureVault).toHaveBeenCalledWith("guest", false);
+    expect(h.database.getDatabaseStatus().canStoreRealRecords).toBe(true);
+  });
+
+  it("never destroys a vault whose database file already exists", async () => {
+    const h = loadHarness({
+      nativePresent: true,
+      biometricEnrolled: false,
+      gateStatus: "not_enrolled",
+      keyStateStatus: "locked",
+      keyStateAuthRequired: true,
+      keyStateWrapping: "keychain",
+    });
+    h.files.set("file:///docs/SQLite/medora-guest.db", "cipher-bytes");
+
+    expect(await h.database.getDatabase()).toBeNull();
+    expect(h.native.destroyVault).not.toHaveBeenCalled();
+    expect(h.native.ensureVault).not.toHaveBeenCalled();
+    expect(h.database.getDatabaseStatus().errorCode).toBe("biometric_not_enrolled");
+
+    await expect(
+      h.repositoriesModule.repositories.createPatientScope({
+        ownerProfileId: "profile-real",
+        displayName: "Real Person",
+      }),
+    ).rejects.toThrow(/biometric.*not enrolled/i);
   });
 });
 

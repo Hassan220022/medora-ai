@@ -7,8 +7,11 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { POLICY_VERSION } from "@medora/medical-policy";
-import { spacing, textStyles } from "@medora/design-system";
-import { Badge, Button, Card, Screen, SegmentedControl, TextField } from "../../src/ui/components";
+import { fontFace, spacing, textStyles } from "@medora/design-system";
+import {
+  plural,
+  Badge, Banner, Button, Card, Screen, SectionHeader, SegmentedControl, TextField,
+} from "../../src/ui/components";
 import { useTheme } from "../../src/theme/ThemeProvider";
 import {
   aiService, newId, nowIso, repo, runAi, useApp,
@@ -78,39 +81,123 @@ export default function ConsultationDraft() {
     } catch (err) { setError(errorMessage(err, "Could not save this draft.")); }
   };
 
+  const hasDraft = !!body();
+  const sourceIds: string[] = result?.status === "ok" ? (result.output.sourceIds ?? []) : [];
+
   return (
-    <Screen title={t("doctor.consultation", "Consultation draft")}
-      subtitle={`${current ? `${current.displayName} · ` : ""}${t("doctor.consultationSub", "Draft from your encounter notes and confirmed records. You review, edit and approve before anything is official.")}`}>
-      <SegmentedControl<DraftKind> accessibilityLabel={t("doctor.draftKind", "Draft type")} value={kind} onChange={setKind}
+    <Screen
+      eyebrow={t("doctor.draft", "Draft")}
+      title={t("doctor.consultation", "Consultation draft")}
+      subtitle={`${current ? `${current.displayName} · ` : ""}${t("doctor.consultationSub", "Draft from your encounter notes and confirmed records. You review, edit and approve before anything is official.")}`}
+      footer={
+        <>
+          <Button
+            label={t("doctor.generate", "Generate draft")}
+            icon="sparkle"
+            loading={busy}
+            onPress={handleSubmit(generate)}
+          />
+          {hasDraft ? (
+            <Button
+              label={savedId ? t("doctor.draftSaved", "Draft saved, awaiting your review") : t("doctor.saveDraft", "Save as draft")}
+              variant="secondary"
+              icon={savedId ? "check-circle" : "download"}
+              disabled={!!savedId}
+              onPress={save}
+            />
+          ) : null}
+        </>
+      }
+    >
+      <SectionHeader
+        title={t("doctor.draftKind", "Draft type")}
+        subtitle={`${plural(confirmed.length, t("visitPrep.valueOne", "confirmed value"), t("visitPrep.values", "confirmed values"))} · ${t("doctor.scope", "Scope")}: ${current?.displayName ?? t("doctor.noActivePatient", "No active patient")}`}
+      />
+      <SegmentedControl<DraftKind>
+        accessibilityLabel={t("doctor.draftKind", "Draft type")}
+        value={kind}
+        onChange={setKind}
         options={[
-          { label: t("doctor.taskSoap", "SOAP draft"), value: "soap" },
-          { label: t("doctor.taskSummary", "Visit summary"), value: "visit_summary" },
-        ]} />
+          { label: t("doctor.taskSoap", "SOAP draft"), value: "soap", icon: "note" },
+          { label: t("doctor.taskSummary", "Visit summary"), value: "visit_summary", icon: "document" },
+        ]}
+      />
+
       <Card>
         <Controller control={control} name="encounterText" render={({ field }) => (
-          <TextField label={t("doctor.encounterText", "Encounter notes")} value={field.value} onChangeText={field.onChange}
-            error={formState.errors.encounterText?.message} multiline
+          <TextField
+            label={t("doctor.encounterText", "Encounter notes")}
+            value={field.value}
+            onChangeText={field.onChange}
+            error={formState.errors.encounterText?.message}
+            multiline
+            icon="edit"
             placeholder={t("doctor.encounterPlaceholder", "Subjective findings, examination, your assessment prompts…")}
-            helper={t("doctor.encounterHelper", "Your words stay the source of truth. The model structures; it does not diagnose or prescribe.")} />
+            helper={t("doctor.encounterHelper", "Your words stay the source of truth. The model structures; it does not diagnose or prescribe.")}
+          />
         )} />
         <Controller control={control} name="focus" render={({ field }) => (
-          <TextField label={t("doctor.focus", "Focus (optional)")} value={field.value ?? ""} onChangeText={field.onChange}
-            placeholder={t("doctor.focusPlaceholder", "e.g. Diabetes review")} />
+          <TextField
+            label={t("doctor.focus", "Focus (optional)")}
+            value={field.value ?? ""}
+            onChangeText={field.onChange}
+            icon="search"
+            placeholder={t("doctor.focusPlaceholder", "e.g. Diabetes review")}
+          />
         )} />
       </Card>
+
       <EngineBanner compact />
-      <Button label={t("doctor.generate", "Generate draft")} loading={busy} onPress={handleSubmit(generate)} />
+
+      {result ? (
+        <Banner
+          tone="warning"
+          icon="shield"
+          title={t("doctor.aiDraftProvenance", "AI-generated draft. Requires clinician review.")}
+          body={t("doctor.aiDraftProvenanceBody", "This is not an official record. Edit it, verify every claim against its source, then sign approval before export.")}
+        />
+      ) : null}
+
       <AiResultView result={result} />
-      {body() ? (
+
+      {sourceIds.length ? (
+        <Card variant="muted">
+          <Text style={{ ...textStyles.caption4, color: theme.textMuted, fontFamily: fontFace.medium, letterSpacing: 0.6 }}>
+            {t("doctor.sourceIds", "Source IDs").toUpperCase()}
+          </Text>
+          <View style={{ flexDirection: "row", gap: spacing[50], flexWrap: "wrap" }}>
+            {sourceIds.map((sid) => (
+              <Badge key={sid} label={sid} tone="accent" icon="document" />
+            ))}
+          </View>
+          <Text style={{ ...textStyles.caption5, color: theme.textMuted, fontFamily: fontFace.regular }}>
+            {t("doctor.verifySources", "Verify each claim against its source document before approving.")}
+          </Text>
+        </Card>
+      ) : null}
+
+      {hasDraft ? (
         <View style={{ gap: spacing[100] }}>
-          {savedId ? <Badge label={t("doctor.draftSaved", "Draft saved — awaiting your review")} tone="warning" /> : null}
-          {error ? <Text accessibilityRole="alert" style={{ ...textStyles.body6, color: theme.danger, fontFamily: "Manrope_400Regular" }}>{error}</Text> : null}
-          <Button label={t("doctor.saveDraft", "Save as draft")} variant="secondary" disabled={!!savedId} onPress={save} />
           {savedId ? (
-            <Button label={t("doctor.openEditor", "Open in editor")}
-              onPress={() => router.push({ pathname: "/(doctor)/soap-editor", params: { id: savedId } } as any)} />
+            <Banner
+              tone="warning"
+              icon="clock"
+              title={t("doctor.draftSaved", "Draft saved, awaiting your review")}
+              body={t("doctor.draftSavedBody", "Nothing is exported until you edit and approve the note.")}
+            />
+          ) : null}
+          {savedId ? (
+            <Button
+              label={t("doctor.openEditor", "Open in editor")}
+              icon="edit"
+              onPress={() => router.push({ pathname: "/(doctor)/soap-editor", params: { id: savedId } } as any)}
+            />
           ) : null}
         </View>
+      ) : null}
+
+      {error ? (
+        <Banner tone="danger" icon="alert-circle" title={t("doctor.saveFailed", "Could not save this draft")} body={error} />
       ) : null}
     </Screen>
   );
