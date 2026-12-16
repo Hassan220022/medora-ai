@@ -124,7 +124,7 @@ export default function Chat() {
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: spacing[100], paddingBottom: spacing[200] }}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => { if (!isEmpty) scrollRef.current?.scrollToEnd({ animated: true }); }}
         >
           {messages.isLoading ? <LoadingRows rows={2} />
             : isEmpty ? (

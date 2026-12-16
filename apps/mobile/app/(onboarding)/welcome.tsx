@@ -104,7 +104,7 @@ export default function Welcome() {
           "welcome.subtitle",
           "Plain-language explanations, on-device encrypted records, and visit prep without sending your health data to the cloud.",
         )}
-        badge={t("welcome.offline", "Offline-first, on-device AI, no cloud fallback")}
+        badge={t("welcome.offlineBadge", "Offline-first · On-device AI")}
         badgeTone="accent"
       />
 

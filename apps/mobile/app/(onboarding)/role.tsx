@@ -70,13 +70,22 @@ export default function Role() {
       title={t("role.title", "How will you use Medora?")}
       subtitle={t("role.subtitle", "Role checks are enforced in the services and backend, not only by hidden tabs.")}
       footer={
-        <Button
-          label={t("common.continue", "Continue")}
-          icon="caret-right"
-          iconPosition="trailing"
-          loading={busy}
-          onPress={continueFlow}
-        />
+        <>
+          {error ? (
+            <Banner
+              tone="danger"
+              title={t("role.saveError", "Profile not saved")}
+              body={error}
+            />
+          ) : null}
+          <Button
+            label={t("common.continue", "Continue")}
+            icon="caret-right"
+            iconPosition="trailing"
+            loading={busy}
+            onPress={continueFlow}
+          />
+        </>
       }
     >
       <StepIndicator steps={TOTAL_STEPS} current={STEP} label={t("role.stepLabel", "Role")} />
@@ -143,14 +152,6 @@ export default function Role() {
             "role.verificationBody",
             "You will sign in and submit professional verification later in setup. The doctor workspace stays locked until your status is verified.",
           )}
-        />
-      ) : null}
-
-      {error ? (
-        <Banner
-          tone="danger"
-          title={t("role.saveError", "Profile not saved")}
-          body={error}
         />
       ) : null}
     </Screen>

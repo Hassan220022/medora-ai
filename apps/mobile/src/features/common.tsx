@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { spacing, textStyles } from "@medora/design-system";
 import { can, type Capability } from "@medora/medical-policy";
 import { useTranslation } from "react-i18next";
-import { AiOutputView, Badge, Banner, Button, Card, Disclaimer, ErrorState, SkeletonCard } from "../ui/components";
+import { AiOutputView, Badge, Banner, Button, Card, ErrorState, SkeletonCard } from "../ui/components";
 import { Icon } from "../ui/icons";
 import { useTheme } from "../theme/ThemeProvider";
 import { repo, useApp, useEngineStatus } from "./hooks";
@@ -111,7 +111,6 @@ export function RoleGate({ capability, children }: { capability: Capability; chi
       <Button label={t("gate.verify", "Sign in and verify")} onPress={() => router.push("/(onboarding)/sign-in" as any)} />
       <Button label={t("gate.patient", "Continue as patient")} variant="secondary"
         onPress={() => router.replace("/(patient)" as any)} />
-      <Disclaimer compact />
     </Card>
   );
 }
