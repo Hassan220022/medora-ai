@@ -1,7 +1,7 @@
 {
   "description": "Signed model-download Worker for the private medora-models R2 bucket. Outside the pnpm workspace (apps/*, packages/*); zero runtime dependencies.",
   "devDependencies": {
-    "typescript": "~5.9.2",
+    "typescript": "~7.0.2",
     "@types/node": "^22.0.0"
   },
   "engines": {
