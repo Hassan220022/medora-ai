@@ -63,7 +63,7 @@ jobs:
     # so the summary below calls that out as a launch blocker to verify.
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify release prerequisites
         shell: bash
         run: |
@@ -114,7 +114,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -222,7 +222,7 @@ jobs:
             echo "::error::EXPO_TOKEN secret is not set (repository or production environment). Add it in GitHub settings; never commit tokens to Git."
             exit 1
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}

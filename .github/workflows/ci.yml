@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -76,7 +76,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Note if API is not bootstrapped yet
         if: hashFiles('apps/api/pyproject.toml') == ''
         run: echo "::notice::apps/api/pyproject.toml not present yet; python-api checks are skipped until Team C lands the API."
@@ -127,7 +127,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -157,7 +157,7 @@ jobs:
       contents: read
       pull-requests: read # gitleaks-action lists PR commits
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # full history so gitleaks can scan past commits
       # Real gate: a detected secret fails the job. No PHI, keys, certs or
@@ -245,7 +245,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Syft via Anchore's action; scans the repo filesystem (lockfiles,
       # package manifests). Model weights are never in Git, so the model
       # manifest hash is recorded separately at release time (release.yml).
@@ -289,7 +289,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://medora_ci:medora_ci_only@localhost:5432/medora_ci
       MEDORA_DATABASE_URL: postgresql+psycopg://medora_ci:medora_ci_only@localhost:5432/medora_ci
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Note if migrations are not present yet
         if: hashFiles('apps/api/migrations/**') == '' || hashFiles('apps/api/pyproject.toml') == ''
         run: echo "::notice::apps/api migrations (or pyproject.toml) not present yet; migration test is skipped until Team C lands them."
@@ -329,7 +329,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}

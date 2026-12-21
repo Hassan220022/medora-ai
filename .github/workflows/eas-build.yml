@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
           echo "EXPO_TOKEN is present (value not printed)."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Require Expo app configuration
         shell: bash
         run: |
