@@ -233,7 +233,7 @@ jobs:
           fi
           ls -l licenses.json
       - name: Upload license inventory
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: license-inventory
           path: licenses.json
@@ -257,7 +257,7 @@ jobs:
           output-file: sbom.cdx.json
           upload-artifact: false # uploaded explicitly below with retention
       - name: Upload SBOM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json
