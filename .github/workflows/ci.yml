@@ -163,7 +163,7 @@ jobs:
       # Real gate: a detected secret fails the job. No PHI, keys, certs or
       # weights in Git (AGENTS.md / PRD section 7).
       - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: pnpm/action-setup@v4
