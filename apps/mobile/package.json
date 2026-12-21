@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "@expo-google-fonts/manrope": "^0.4.2",
-    "@hookform/resolvers": "^5.2.2",
+    "@hookform/resolvers": "^7.0.22",
     "@medora/contracts": "workspace:*",
     "@medora/design-system": "workspace:*",
     "@medora/medical-policy": "workspace:*",
